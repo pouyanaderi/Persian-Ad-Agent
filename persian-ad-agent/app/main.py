@@ -1,5 +1,8 @@
 from __future__ import annotations
 import json, os, uuid, shutil
+from dotenv import load_dotenv
+
+load_dotenv()
 from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
