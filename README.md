@@ -2,7 +2,7 @@
 
 A Persian advertising video generator built with FastAPI, Pillow and FFmpeg, with optional multi-provider AI integrations.
 
-## What it does
+## Features
 - Accepts a product image and a natural-language campaign brief.
 - Generates Persian ad copy and an image-to-video prompt with OpenAI, Google Gemini, Groq or OpenRouter.
 - Generates a video from the uploaded image through a configurable Replicate image-to-video model.
@@ -10,7 +10,16 @@ A Persian advertising video generator built with FastAPI, Pillow and FFmpeg, wit
 - Supports vertical 9:16 and horizontal 16:9 output, plus local SRT subtitles.
 
 ## Quick start
-See [the application README](persian-ad-agent/README.md) for local setup. Configure provider credentials in `persian-ad-agent/.env` using [the environment template](persian-ad-agent/.env.example).
+```bash
+cd persian-ad-agent
+python -m venv .venv
+# Activate the virtual environment, then:
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload
+```
+
+Configure provider credentials in `.env` using `.env.example`.
 
 Detailed AI provider and Replicate model configuration: [AI video guide](persian-ad-agent/AI_VIDEO_GUIDE.md).
 
