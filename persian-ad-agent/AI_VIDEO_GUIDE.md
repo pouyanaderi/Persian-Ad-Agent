@@ -18,7 +18,7 @@ Choose `AI Image-to-Video (Replicate)` and set:
 - `REPLICATE_VIDEO_MODEL` (a Replicate model slug that supports image-to-video)
 - `REPLICATE_VIDEO_IMAGE_FIELD` (the image input field required by that model; default: `first_frame_image`)
 
-Replicate model input schemas differ. If your selected model uses another image field name, set it in the environment. The adapter sends prompt, image data URI, duration and aspect ratio. If the model does not accept duration or aspect_ratio, adapt the input mapping in `app/ai.py` to that model's published schema.
+Replicate model input schemas differ. If your selected model uses another image field name, set it in the environment. The adapter sends prompt and the image data URI by default. Set `REPLICATE_VIDEO_DURATION_FIELD` and/or `REPLICATE_VIDEO_ASPECT_FIELD` to the exact input field names only if your chosen model supports those inputs. Replicate model input schemas differ, so check the selected model's published schema.
 
 The endpoint returns a job status URL; the browser polls it until Replicate reports success/failure. The generated video is hosted at the URL returned by Replicate. Local FFmpeg mode continues to return a local MP4 and SRT.
 
