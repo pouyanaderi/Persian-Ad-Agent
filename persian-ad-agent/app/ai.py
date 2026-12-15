@@ -95,6 +95,8 @@ async def create_replicate_video(image_path: str, prompt: str, duration: int, as
     token = os.getenv("REPLICATE_API_TOKEN")
     model = os.getenv("REPLICATE_VIDEO_MODEL", "minimax/video-01")
     image_field = os.getenv("REPLICATE_VIDEO_IMAGE_FIELD", "first_frame_image")
+    duration_field = os.getenv("REPLICATE_VIDEO_DURATION_FIELD", "")
+    aspect_field = os.getenv("REPLICATE_VIDEO_ASPECT_FIELD", "")
     if not token:
         raise RuntimeError("REPLICATE_API_TOKEN تنظیم نشده است.")
     import base64
@@ -107,9 +109,12 @@ async def create_replicate_video(image_path: str, prompt: str, duration: int, as
     inputs: dict[str, Any] = {
         "prompt": prompt,
         image_field: data_uri,
-        "duration": duration,
-        "aspect_ratio": aspect,
+
     }
+    if duration_field:
+        inputs[duration_field] = duration
+    if aspect_field:
+        inputs[aspect_field] = aspect
     url = f"https://api.replicate.com/v1/models/{model}/predictions"
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=20.0)) as client:
         response = await client.post(
