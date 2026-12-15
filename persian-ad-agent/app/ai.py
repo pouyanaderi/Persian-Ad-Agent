@@ -18,7 +18,7 @@ TEXT_MODELS = {
 
 def _extract_json(text: str) -> dict[str, Any]:
     text = text.strip()
-    text = re.sub(r"^\`\`\`(?:json)?|\`\`\`$", "", text, flags=re.I).strip()
+    text = re.sub(r"^```(?:json)?|```$", "", text, flags=re.I).strip()
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
         raise ValueError("مدل خروجی JSON معتبر برنگرداند.")
