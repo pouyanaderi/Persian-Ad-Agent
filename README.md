@@ -15,7 +15,7 @@ cd persian-ad-agent
 python -m venv .venv
 # Activate the virtual environment, then:
 pip install -r requirements.txt
-cp .env.example .env
+cp .env.example .env  # Windows PowerShell: Copy-Item .env.example .env
 uvicorn app.main:app --reload
 ```
 
