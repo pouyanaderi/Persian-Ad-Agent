@@ -51,7 +51,7 @@ async def make_ai_copy(
     async with httpx.AsyncClient(timeout=timeout) as client:
         if provider == "gemini":
             key = os.getenv("GEMINI_API_KEY")
-            model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+            model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
             if not key:
                 raise RuntimeError("GEMINI_API_KEY تنظیم نشده است.")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
