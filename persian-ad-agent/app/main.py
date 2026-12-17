@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from .copywriting import make_copy
-from .ai import make_ai_copy, create_replicate_video, get_replicate_prediction
+from .ai import make_ai_copy, create_replicate_video, get_replicate_prediction, make_freeapi_copy, create_freeapi_video
 from .video import render_video
 
 APP_DIR = Path(__file__).resolve().parent
@@ -46,9 +46,9 @@ async def generate(
 ):
     if aspect not in {"9:16", "16:9"}:
         raise HTTPException(400, "نسبت تصویر نامعتبر است.")
-    if text_provider not in {"local", "openai", "groq", "openrouter", "gemini"}:
+    if text_provider not in {"local", "openai", "groq", "openrouter", "gemini", "freellmapi"}:
         raise HTTPException(400, "ارائه‌دهنده متن نامعتبر است.")
-    if video_provider not in {"local", "replicate"}:
+    if video_provider not in {"local", "replicate", "freellmapi"}:
         raise HTTPException(400, "ارائه‌دهنده ویدیو نامعتبر است.")
     if image.content_type not in ALLOWED:
         raise HTTPException(415, "فرمت عکس باید JPG، PNG یا WEBP باشد.")
@@ -77,11 +77,23 @@ async def generate(
                 "Create a premium product commercial based on the supplied product image. "
                 "Preserve the exact product, packaging, logo and colors. " + description
             )
+        elif text_provider == "freellmapi":
+            copy = await make_freeapi_copy(description, headline or None, cta, str(image_path))
+            video_prompt = copy["video_prompt"]
         else:
             copy = await make_ai_copy(text_provider, description, headline or None, cta)
             video_prompt = copy["video_prompt"]
 
         subtitles = jobdir / "subtitles.srt"
+        if video_provider == "freellmapi":
+            output = jobdir / "advertisement.mp4"
+            video_bytes = await create_freeapi_video(str(image_path), video_prompt, duration, aspect)
+            if not video_bytes:
+                raise RuntimeError("FreeLLMAPI ویدیوی خالی برگرداند.")
+            output.write_bytes(video_bytes)
+            end_seconds = min(duration, 9)
+            subtitles.write_text("1\\n00:00:00,000 --> 00:00:0" + str(end_seconds) + ",000\\n" + copy["headline"] + "\\n\\n2\\n00:00:00,000 --> 00:00:0" + str(end_seconds) + ",000\\n" + copy["caption"] + "\\n", encoding="utf-8")
+            return {"job_id": job_id, "message": "ویدیو با FreeLLMAPI آماده شد.", "video_url": f"/api/jobs/{job_id}/video", "subtitle_url": f"/api/jobs/{job_id}/subtitles", "headline": copy["headline"], "caption": copy["caption"], "mode": "freellmapi-image-to-video"}
         if video_provider == "replicate":
             prediction = await create_replicate_video(str(image_path), video_prompt, duration, aspect)
             metadata = {
