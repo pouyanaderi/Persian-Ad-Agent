@@ -17,14 +17,14 @@ button:disabled{opacity:.55;cursor:wait}.note{font-size:13px;border-right:3px so
 </style></head>
 <body><main><section class="card">
 <h1>Persian Ad Agent</h1><p>از عکس محصول و توضیحاتت، ویدیوی تبلیغاتی فارسی بساز.</p>
-<p class="note">برای ساخت AI باید کلید API ارائه‌دهنده انتخابی را در فایل .env تنظیم کنی. حالت محلی بدون هزینه API هم در دسترس است.</p>
+<p class="note">برای استفاده از FreeLLMAPI، سرور محلی آن و کلید یکپارچه‌اش را در فایل .env تنظیم کن. رایگان بودن به سهمیه سرویس‌دهندگان متصل وابسته است.</p>
 <form id="form">
 <label for="image">عکس محصول (JPG / PNG / WEBP، حداکثر ۱۵ مگابایت)</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
 <label for="description">محصول و خواسته‌ات را توضیح بده</label><textarea id="description" name="description" minlength="3" maxlength="1200" required placeholder="مثلاً: یک عطر لوکس با حس مینیمال؛ تبلیغ مناسب ریلز اینستاگرام"></textarea>
 <div class="grid"><div><label for="headline">تیتر دلخواه (اختیاری)</label><input id="headline" name="headline" maxlength="64" placeholder="زیبایی در هر لحظه"></div>
 <div><label for="cta">دعوت به اقدام</label><input id="cta" name="cta" value="برای سفارش و اطلاعات بیشتر"></div></div>
-<div class="grid"><div><label for="text_provider">هوش مصنوعی متن و سناریو</label><select id="text_provider" name="text_provider"><option value="local">محلی (بدون API)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div>
-<div><label for="video_provider">موتور ساخت ویدیو</label><select id="video_provider" name="video_provider"><option value="local">محلی با FFmpeg</option><option value="replicate">AI Image-to-Video (Replicate)</option></select></div></div>
+<div class="grid"><div><label for="text_provider">هوش مصنوعی متن و سناریو</label><select id="text_provider" name="text_provider"><option value="freellmapi">FreeLLMAPI (پیشنهادی؛ رایگان بر اساس سهمیه)</option><option value="local">محلی (بدون API)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div>
+<div><label for="video_provider">موتور ساخت ویدیو</label><select id="video_provider" name="video_provider"><option value="freellmapi">FreeLLMAPI Video (رایگان بر اساس سهمیه)</option><option value="local">محلی با FFmpeg</option><option value="replicate">AI Image-to-Video (Replicate)</option></select></div></div>
 <div class="grid"><div><label for="duration">مدت (ثانیه)</label><select id="duration" name="duration"><option>6</option><option selected>8</option><option>10</option><option>15</option><option>20</option></select></div>
 <div><label for="aspect">نسبت تصویر</label><select id="aspect" name="aspect"><option value="9:16">عمودی 9:16 (ریلز/استوری)</option><option value="16:9">افقی 16:9</option></select></div></div>
 <button id="submit" type="submit">ساخت ویدیو</button></form>
