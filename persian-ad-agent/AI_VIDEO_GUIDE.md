@@ -1,26 +1,35 @@
 # AI providers and image-to-video
 
-The app keeps its local FFmpeg renderer and adds optional remote AI providers.
+## Recommended: FreeLLMAPI (free-tier aggregator)
 
-## Text and creative direction
-Choose one in the UI:
-- OpenAI: `OPENAI_API_KEY`, optional `OPENAI_MODEL`
-- Google Gemini: `GEMINI_API_KEY`, optional `GEMINI_MODEL`
-- Groq: `GROQ_API_KEY`, optional `GROQ_MODEL`
-- OpenRouter: `OPENROUTER_API_KEY`, optional `OPENROUTER_MODEL`
-- Local: deterministic copywriting, no API key
+FreeLLMAPI provides one OpenAI-compatible local gateway for chat, vision, image and video routes. The Persian Ad Agent uses it for both campaign copy/visual analysis and image-to-video generation.
 
-The selected text model returns Persian headline/caption plus an English visual prompt. The prompt explicitly instructs the video model to preserve the product's identity, packaging, logo and colors.
+1. Install and start FreeLLMAPI: https://github.com/tashfeenahmed/freellmapi
+2. Open its dashboard at http://localhost:3001.
+3. Add provider keys/accounts that offer free tiers. Enable at least one chat model with vision support and one image-to-video model under Models → Video.
+4. Copy the unified API key from the FreeLLMAPI dashboard.
+5. Set these values in `.env`:
+   - `FREELLMAPI_BASE_URL=http://localhost:3001/v1`
+   - `FREELLMAPI_API_KEY=...`
+   - `FREELLMAPI_TEXT_MODEL=auto:smart`
+   - `FREELLMAPI_VIDEO_MODEL=auto`
+6. Select FreeLLMAPI for both text and video providers in the web interface.
 
-## Video generation
-Choose `AI Image-to-Video (Replicate)` and set:
-- `REPLICATE_API_TOKEN`
-- `REPLICATE_VIDEO_MODEL` (a Replicate model slug that supports image-to-video)
-- `REPLICATE_VIDEO_IMAGE_FIELD` (the image input field required by that model; default: `first_frame_image`)
+The text request uses `POST /v1/chat/completions` with the uploaded image as a base64 data URL in an OpenAI-style `image_url` content block. The video request uses `POST /v1/videos/generations` with `prompt`, `image`, `duration` and `aspect_ratio`. The app expects the video endpoint to return MP4 bytes.
 
-Replicate model input schemas differ. If your selected model uses another image field name, set it in the environment. The adapter sends prompt and the image data URI by default. Set `REPLICATE_VIDEO_DURATION_FIELD` and/or `REPLICATE_VIDEO_ASPECT_FIELD` to the exact input field names only if your chosen model supports those inputs. Replicate model input schemas differ, so check the selected model's published schema.
+**Cost and availability:** FreeLLMAPI is a router, not an unlimited free inference host. Free-tier usage depends on the upstream providers' quotas, availability, account requirements and terms. Some providers require their own API keys. Video support is provider/model-dependent; the router cannot guarantee a free video model is enabled or has remaining quota. A local FFmpeg fallback remains available but only animates the still image; it does not create AI-generated motion.
 
-The endpoint returns a job status URL; the browser polls it until Replicate reports success/failure. The generated video is hosted at the URL returned by Replicate. Local FFmpeg mode continues to return a local MP4 and SRT.
+## Other providers
+The app also retains optional direct OpenAI, Google Gemini, Groq, OpenRouter and Replicate adapters. Configure their API keys in `.env` only if you choose those providers.
 
-## Setup
-Copy `.env.example` to `.env`, configure keys, then start the app as usual. Never commit real API keys. Remote providers charge according to their own pricing and may retain uploaded images under their own terms.
+## Local setup (Windows PowerShell)
+```powershell
+cd persian-ad-agent
+python -m venv .venv
+.venv\\Scripts\\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+uvicorn app.main:app --reload
+```
+
+Never commit real API keys.
