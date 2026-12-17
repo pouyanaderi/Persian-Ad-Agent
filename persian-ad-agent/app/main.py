@@ -92,7 +92,7 @@ async def generate(
                 raise RuntimeError("FreeLLMAPI ویدیوی خالی برگرداند.")
             output.write_bytes(video_bytes)
             end_seconds = min(duration, 9)
-            subtitles.write_text("1\\n00:00:00,000 --> 00:00:0" + str(end_seconds) + ",000\\n" + copy["headline"] + "\\n\\n2\\n00:00:00,000 --> 00:00:0" + str(end_seconds) + ",000\\n" + copy["caption"] + "\\n", encoding="utf-8")
+            subtitles.write_text("1\n00:00:00,000 --> 00:00:0" + str(end_seconds) + ",000\n" + copy["headline"] + "\n\n2\n00:00:00,000 --> 00:00:0" + str(end_seconds) + ",000\n" + copy["caption"] + "\n", encoding="utf-8")
             return {"job_id": job_id, "message": "ویدیو با FreeLLMAPI آماده شد.", "video_url": f"/api/jobs/{job_id}/video", "subtitle_url": f"/api/jobs/{job_id}/subtitles", "headline": copy["headline"], "caption": copy["caption"], "mode": "freellmapi-image-to-video"}
         if video_provider == "replicate":
             prediction = await create_replicate_video(str(image_path), video_prompt, duration, aspect)
