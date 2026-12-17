@@ -136,3 +136,52 @@ async def get_replicate_prediction(prediction_id: str) -> dict[str, Any]:
         )
         response.raise_for_status()
         return response.json()
+
+def _freeapi_settings() -> tuple[str, str, str, str]:
+    base_url = os.getenv('FREELLMAPI_BASE_URL', 'http://localhost:3001/v1').rstrip('/')
+    api_key = os.getenv('FREELLMAPI_API_KEY', '')
+    text_model = os.getenv('FREELLMAPI_TEXT_MODEL', 'auto:smart')
+    video_model = os.getenv('FREELLMAPI_VIDEO_MODEL', 'auto')
+    if not api_key:
+        raise RuntimeError('FREELLMAPI_API_KEY تنظیم نشده است. کلید یکپارچه را از داشبورد FreeLLMAPI وارد کن.')
+    return base_url, api_key, text_model, video_model
+
+
+async def make_freeapi_copy(description: str, headline: str | None, cta: str, image_path: str) -> dict[str, str]:
+    import base64
+    from pathlib import Path
+    base_url, api_key, text_model, _ = _freeapi_settings()
+    path = Path(image_path)
+    mime = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp'}.get(path.suffix.lower(), 'application/octet-stream')
+    encoded = base64.b64encode(path.read_bytes()).decode('ascii')
+    system = ('You are a Persian advertising creative director. Analyze the attached product photo and brief. '
+              'Return ONLY valid JSON with string keys headline, caption, video_prompt. Write headline and caption in Persian. '
+              'Never invent features, prices, certifications or guarantees. video_prompt must be detailed English image-to-video direction. '
+              'Preserve the exact product identity, packaging, logo, label, shape and colors; animate camera, lighting and background only.')
+    user = f'Campaign brief: {description}\nPreferred headline: {headline or "Create a short strong Persian headline"}\nCall to action: {cta}'
+    payload = {'model': text_model, 'temperature': 0.6, 'response_format': {'type': 'json_object'}, 'messages': [
+        {'role': 'system', 'content': system},
+        {'role': 'user', 'content': [{'type': 'text', 'text': user}, {'type': 'image_url', 'image_url': {'url': f'data:{mime};base64,{encoded}'}}]}]}
+    async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0)) as client:
+        response = await client.post(base_url + '/chat/completions', headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'}, json=payload)
+        response.raise_for_status()
+        content = response.json()['choices'][0]['message']['content']
+    result = _extract_json(content)
+    return {'headline': str(result.get('headline') or headline or description[:48])[:64], 'caption': str(result.get('caption') or f'{description}\n{cta}')[:1200], 'video_prompt': str(result.get('video_prompt') or description)[:3000]}
+
+
+async def create_freeapi_video(image_path: str, prompt: str, duration: int, aspect: str) -> bytes:
+    import base64
+    from pathlib import Path
+    base_url, api_key, _, video_model = _freeapi_settings()
+    path = Path(image_path)
+    mime = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp'}.get(path.suffix.lower(), 'application/octet-stream')
+    encoded = base64.b64encode(path.read_bytes()).decode('ascii')
+    payload = {'model': video_model, 'prompt': prompt, 'image': f'data:{mime};base64,{encoded}', 'duration': duration, 'aspect_ratio': aspect}
+    async with httpx.AsyncClient(timeout=httpx.Timeout(310.0, connect=20.0)) as client:
+        response = await client.post(base_url + '/videos/generations', headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'}, json=payload)
+        response.raise_for_status()
+        content = response.content
+        if len(content) < 12 or content[4:8] != b'ftyp':
+            raise RuntimeError('FreeLLMAPI پاسخ MP4 معتبر برنگرداند: ' + response.text[:300])
+        return content
