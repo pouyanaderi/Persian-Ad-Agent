@@ -25,7 +25,7 @@ def free_video_provider_ready() -> bool:
     return (
         _truthy("FREELLMAPI_VIDEO_ENABLED")
         and _truthy("FREELLMAPI_VIDEO_FREE_ONLY")
-        and bool(os.getenv("FREELLMAPI_API_KEY", "").strip())
+        and bool((os.getenv("FREELLMAPI_API_KEY") or os.getenv("FREELLM_API_KEY") or "").strip())
     )
 
 
@@ -74,7 +74,7 @@ async def generate_freellmapi_video(
         )
 
     base = os.getenv("FREELLMAPI_BASE_URL", "http://127.0.0.1:31415/v1").rstrip("/")
-    key = os.getenv("FREELLMAPI_API_KEY", "").strip()
+    key = (os.getenv("FREELLMAPI_API_KEY") or os.getenv("FREELLM_API_KEY") or "").strip()
     if not key:
         raise RuntimeError("FREELLMAPI_API_KEY is not configured")
 
