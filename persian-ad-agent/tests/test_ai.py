@@ -29,7 +29,7 @@ def test_freeapi_settings_uses_local_gateway(monkeypatch):
     monkeypatch.delenv("FREELLMAPI_VIDEO_MODEL", raising=False)
 
     assert _freeapi_settings() == (
-        "http://localhost:3001/v1",
+        "http://127.0.0.1:31415/v1",
         "freellmapi-test-key",
         "auto:smart",
         "auto",
