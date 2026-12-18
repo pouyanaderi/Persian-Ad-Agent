@@ -128,11 +128,11 @@ async def generate(
             )
             return {
                 "job_id": job_id,
-                "message": "AI video created successfully",
+                "message": "AI background video created; product image composited locally. CogVideoX Flash output is 5 seconds.",
                 "video_url": f"/api/jobs/{job_id}/video",
                 "headline": copy["headline"],
                 "caption": copy["caption"],
-                "mode": "freellmapi-image-to-video",
+                "mode": "freellmapi-ai-background-product-overlay",
                 "provider": "freellmapi",
             }
 
