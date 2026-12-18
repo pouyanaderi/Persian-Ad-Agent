@@ -5,9 +5,11 @@ this route in auto mode after the operator confirms the free catalog setting.
 """
 from __future__ import annotations
 
-import base64
 import logging
 import os
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -59,20 +61,6 @@ def available_video_providers() -> list[dict[str, Any]]:
     ]
 
 
-def _image_data_uri(image_path: str | Path) -> str:
-    path = Path(image_path)
-    mime = {
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".png": "image/png",
-        ".webp": "image/webp",
-    }.get(path.suffix.lower())
-    if not mime:
-        raise ValueError("Unsupported image format for image-to-video")
-    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:{mime};base64,{encoded}"
-
-
 async def generate_freellmapi_video(
     image_path: str | Path,
     prompt: str,
@@ -80,6 +68,14 @@ async def generate_freellmapi_video(
     aspect: str,
     output_path: str | Path,
 ) -> Path:
+    """Generate a CogVideoX Flash background, then composite the supplied product image.
+
+    NovAI's tested CogVideoX Flash route is text-to-video only: it accepts a
+    five-second landscape request and rejects image, portrait, and custom
+    duration inputs. Keep the product image in the final ad by compositing it
+    over the generated AI background locally rather than sending an invalid
+    image data URI to the gateway.
+    """
     if not _truthy("FREELLMAPI_VIDEO_ENABLED"):
         raise RuntimeError("FreeLLMAPI video is disabled. Set FREELLMAPI_VIDEO_ENABLED=true to enable it.")
     if not _truthy("FREELLMAPI_VIDEO_FREE_ONLY"):
@@ -92,18 +88,22 @@ async def generate_freellmapi_video(
     key = (os.getenv("FREELLMAPI_API_KEY") or os.getenv("FREELLM_API_KEY") or "").strip()
     if not key:
         raise RuntimeError("FREELLMAPI_API_KEY is not configured")
-
     model = configured_free_video_model()
-    if not model:
-        raise RuntimeError("FREELLMAPI_VIDEO_MODEL cannot be empty")
-    payload: dict[str, Any] = {
-        "model": model,
-        "prompt": prompt,
-        "duration": int(duration),
-        "aspect_ratio": aspect,
-        "image": _image_data_uri(image_path),
-    }
+    if model != DEFAULT_FREE_VIDEO_MODEL:
+        raise RuntimeError(
+            f"The FreeLLMAPI adapter currently supports only {DEFAULT_FREE_VIDEO_MODEL}; "
+            f"configured model is {model!r}."
+        )
+    if aspect not in {"9:16", "16:9"}:
+        raise ValueError("aspect must be 9:16 or 16:9")
+    source_image = Path(image_path)
+    if not source_image.is_file():
+        raise FileNotFoundError(f"Product image not found: {source_image}")
 
+    # NovAI's CogVideoX Flash adapter accepts exactly five seconds of
+    # landscape text-to-video. Do not send unsupported image/aspect/duration
+    # fields: FreeLLMAPI validates image as an HTTPS URL and NovAI rejects it.
+    payload: dict[str, Any] = {"model": model, "prompt": prompt, "duration": 5}
     timeout = httpx.Timeout(
         float(os.getenv("FREELLMAPI_VIDEO_TIMEOUT_SECONDS", "900")),
         connect=20.0,
@@ -114,7 +114,11 @@ async def generate_freellmapi_video(
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
             json=payload,
         )
-        response.raise_for_status()
+        if response.is_error:
+            detail = response.text[:1200]
+            raise RuntimeError(
+                f"FreeLLMAPI video request failed (HTTP {response.status_code}): {detail}"
+            )
 
     content_type = response.headers.get("content-type", "").lower()
     data = response.content
@@ -128,8 +132,42 @@ async def generate_freellmapi_video(
             f"FreeLLMAPI response is not a valid MP4 (content-type: {content_type or 'unknown'})"
         )
 
+    # The model animates the prompt-generated scene. The product photo is
+    # composited into the finished AI video locally; it is not model-conditioned.
+    ffmpeg_bin = os.getenv("FFMPEG_BIN", "ffmpeg")
+    executable = shutil.which(ffmpeg_bin) if not Path(ffmpeg_bin).is_file() else ffmpeg_bin
+    if not executable:
+        raise RuntimeError(f"FFmpeg executable not found: {ffmpeg_bin}")
+    width, height = (720, 1280) if aspect == "9:16" else (1280, 720)
+    product_width = int(width * (0.42 if aspect == "9:16" else 0.30))
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(data)
-    logger.info("FreeLLMAPI generated MP4 with %s: %s (%d bytes)", model, output, len(data))
+    with tempfile.TemporaryDirectory(prefix="persian-ad-ai-") as temp_dir:
+        background = Path(temp_dir) / "ai-background.mp4"
+        background.write_bytes(data)
+        command = [
+            str(executable), "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(background), "-i", str(source_image),
+            "-filter_complex",
+            (
+                f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
+                f"crop={width}:{height},setsar=1[bg];"
+                f"[1:v]scale={product_width}:-1:force_original_aspect_ratio=decrease[product];"
+                "[bg][product]overlay=x=(W-w)/2:y=H-h-48:shortest=1,format=yuv420p[v]"
+            ),
+            "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "medium",
+            "-crf", "23", "-movflags", "+faststart", str(output),
+        ]
+        result = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace"
+        )
+        if result.returncode:
+            raise RuntimeError(f"FFmpeg product-image composition failed: {(result.stderr or result.stdout)[-2000:]}")
+    final_data = output.read_bytes()
+    if len(final_data) < 12 or final_data[4:8] != b"ftyp":
+        raise RuntimeError("FFmpeg did not create a valid composed MP4")
+    logger.info(
+        "FreeLLMAPI generated %s background and composited product image: %s (%d bytes)",
+        model, output, len(final_data),
+    )
     return output
