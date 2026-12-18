@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 TEXT_MODELS = {
