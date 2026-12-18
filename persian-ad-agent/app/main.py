@@ -19,6 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from .ai import create_replicate_video, get_replicate_prediction, make_ai_copy
 from .copywriting import make_copy
 from .video import render_video
+from .video_providers import available_video_providers, free_video_provider_ready, generate_freellmapi_video
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -31,7 +32,7 @@ FFMPEG_BIN = os.getenv("FFMPEG_BIN", "ffmpeg")
 FONT_PATH = os.getenv("FONT_PATH") or None
 ALLOWED_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 TEXT_PROVIDERS = {"local", "freellmapi", "openai", "groq", "openrouter"}
-VIDEO_PROVIDERS = {"local", "replicate"}
+VIDEO_PROVIDERS = {"auto", "local", "freellmapi", "replicate"}
 
 app = FastAPI(title="Persian Ad Agent", version="1.0.0")
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
@@ -44,7 +45,13 @@ def index() -> str:
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "app": "Persian Ad Agent", "version": "1.0.0"}
+    return {"status": "ok", "app": "Persian Ad Agent", "version": "1.1.0"}
+
+
+@app.get("/api/video-providers")
+def video_providers() -> dict[str, list[dict[str, object]]]:
+    """Report configured providers without exposing credentials."""
+    return {"providers": available_video_providers()}
 
 
 def _job_path(job_id: str, filename: str) -> Path:
@@ -65,7 +72,7 @@ async def generate(
     duration: int = Form(8, ge=4, le=20),
     aspect: str = Form("9:16"),
     text_provider: str = Form("local"),
-    video_provider: str = Form("local"),
+    video_provider: str = Form("auto"),
 ) -> dict[str, str]:
     if aspect not in {"9:16", "16:9"}:
         raise HTTPException(status_code=400, detail="aspect must be 9:16 or 16:9")
@@ -101,7 +108,40 @@ async def generate(
             copy = await make_ai_copy(text_provider, description, headline or None, cta, str(image_path))
 
         subtitle_path = job_dir / "subtitles.srt"
-        if video_provider == "replicate":
+        selected_video_provider = video_provider
+        if selected_video_provider == "auto":
+            if not free_video_provider_ready():
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "No verified free AI video provider is enabled. Configure FreeLLMAPI with a free-only "
+                        "video catalog and set FREELLMAPI_VIDEO_ENABLED=true and FREELLMAPI_VIDEO_FREE_ONLY=true. "
+                        "No paid provider was called."
+                    ),
+                )
+            selected_video_provider = "freellmapi"
+
+        if selected_video_provider == "freellmapi":
+            output = job_dir / "advertisement.mp4"
+            await generate_freellmapi_video(
+                str(image_path), copy["video_prompt"], duration, aspect, output
+            )
+            return {
+                "job_id": job_id,
+                "message": "AI video created successfully",
+                "video_url": f"/api/jobs/{job_id}/video",
+                "headline": copy["headline"],
+                "caption": copy["caption"],
+                "mode": "freellmapi-image-to-video",
+                "provider": "freellmapi",
+            }
+
+        if selected_video_provider == "replicate":
+            if os.getenv("REPLICATE_VIDEO_ALLOW_PAID", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Replicate may incur charges. Set REPLICATE_VIDEO_ALLOW_PAID=true to explicitly enable it.",
+                )
             prediction = await create_replicate_video(str(image_path), copy["video_prompt"], duration, aspect)
             metadata = {
                 "provider": "replicate",
@@ -152,6 +192,8 @@ async def generate(
 async def job_status(job_id: str) -> dict[str, str | None]:
     metadata_path = _job_path(job_id, "job.json")
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if metadata.get("provider") != "replicate":
+        raise HTTPException(status_code=400, detail="This job does not use an asynchronous status provider")
     try:
         prediction = await get_replicate_prediction(metadata["prediction_id"])
     except Exception as exc:
