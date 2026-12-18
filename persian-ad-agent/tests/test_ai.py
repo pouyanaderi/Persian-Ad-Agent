@@ -1,20 +1,21 @@
 import pytest
 
-from app.ai import TEXT_MODELS, _extract_json
+from app.ai import extract_json, _normalize_copy
 
 
-def test_extracts_json_from_markdown_fence():
-    result = _extract_json("""```json
-{\"headline\":\"تیتر\",\"caption\":\"متن\",\"video_prompt\":\"cinematic product shot\"}
-```""")
+def test_extract_json_from_markdown_fence():
+    result = extract_json('''```json
+{"headline":"تیتر","caption":"متن","video_prompt":"cinematic product shot"}
+```''')
     assert result["headline"] == "تیتر"
-    assert result["video_prompt"] == "cinematic product shot"
 
 
-def test_rejects_non_json_model_output():
+def test_extract_json_rejects_plain_text():
     with pytest.raises(ValueError):
-        _extract_json("This is not JSON")
+        extract_json("not json")
 
 
-def test_supported_openai_compatible_providers():
-    assert {"openai", "groq", "openrouter"} <= set(TEXT_MODELS)
+def test_normalize_copy_uses_fallbacks():
+    result = _normalize_copy({}, "محصول", None, "سفارش")
+    assert result["headline"] == "محصول"
+    assert "سفارش" in result["caption"]

@@ -4,60 +4,59 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Persian Ad Agent</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#131b2e;--line:#293650;--text:#edf2ff;--muted:#a8b5ce;--accent:#8b9cff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#172343,var(--bg) 55%);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.8}
-main{max-width:850px;margin:36px auto;padding:18px}.card{background:#131b2eee;border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 20px 70px #0004}
-h1{margin:0 0 6px;font-size:clamp(25px,5vw,38px)}p{color:var(--muted)}label{display:block;margin:15px 0 6px;font-weight:bold}
-input,textarea,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#0c1324;color:var(--text);font:inherit}
-textarea{min-height:110px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;background:var(--accent);color:#080d1a;font:700 16px Tahoma;cursor:pointer}
-button:disabled{opacity:.55;cursor:wait}.note{font-size:13px;border-right:3px solid var(--accent);padding-right:12px}
-#status{margin-top:18px;white-space:pre-wrap}video{width:100%;margin-top:15px;border-radius:14px;background:#05070b}.links a{color:#c4ccff;margin-left:16px}
-@media(max-width:600px){.grid{grid-template-columns:1fr}.card{padding:17px}main{margin:10px auto}}
+:root{color-scheme:dark;font-family:Tahoma,Arial,sans-serif;background:#10131b;color:#f4f5f7}
+*{box-sizing:border-box}body{margin:0;padding:28px 14px;background:radial-gradient(circle at 20% 0,#25314a,#10131b 50%);min-height:100vh}
+main{max-width:760px;margin:auto}.card{background:#191f2b;border:1px solid #30394b;border-radius:20px;padding:26px;box-shadow:0 18px 60px #0005}
+h1{margin:0 0 8px;font-size:28px}.muted{color:#aab4c5;line-height:1.8;margin:0 0 22px}
+label{display:block;margin:16px 0 7px;font-weight:700}input,textarea,select{width:100%;border:1px solid #3b465a;background:#101722;color:#fff;border-radius:10px;padding:12px;font:inherit}
+textarea{min-height:105px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+button{width:100%;margin-top:22px;padding:14px;border:0;border-radius:11px;background:#7c9cff;color:#10131b;font:700 16px Tahoma;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}#status{margin-top:18px;line-height:1.8;white-space:pre-wrap}video{display:block;width:min(100%,420px);max-height:70vh;margin:20px auto;border-radius:14px;background:#000}.links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}.links a{color:#a9c0ff}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.card{padding:18px}}
 </style></head>
 <body><main><section class="card">
-<h1>Persian Ad Agent</h1><p>از عکس محصول و توضیحاتت، ویدیوی تبلیغاتی فارسی بساز.</p>
-<p class="note">برای ساخت AI باید کلید API ارائه‌دهنده انتخابی را در فایل .env تنظیم کنی. حالت محلی بدون هزینه API هم در دسترس است.</p>
+<h1>Persian Ad Agent</h1>
+<p class="muted">از تصویر محصول و توضیح کوتاه، یک ویدیوی تبلیغاتی بساز. حالت خودکار فقط از Providerهایی استفاده می‌کند که صراحتاً رایگان علامت‌گذاری شده‌اند؛ اگر Provider رایگان آماده نباشد، خطا می‌دهد و سراغ سرویس پولی نمی‌رود.</p>
 <form id="form">
-<label for="image">عکس محصول (JPG / PNG / WEBP، حداکثر ۱۵ مگابایت)</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
-<label for="description">محصول و خواسته‌ات را توضیح بده</label><textarea id="description" name="description" minlength="3" maxlength="1200" required placeholder="مثلاً: یک عطر لوکس با حس مینیمال؛ تبلیغ مناسب ریلز اینستاگرام"></textarea>
+<label for="image">تصویر محصول</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
+<label for="description">توضیحات محصول و سبک تبلیغ</label><textarea id="description" name="description" minlength="3" maxlength="1200" required placeholder="مثلاً: یک عطر مینیمال و لوکس؛ ویدیو مناسب ریلز اینستاگرام"></textarea>
 <div class="grid"><div><label for="headline">تیتر دلخواه (اختیاری)</label><input id="headline" name="headline" maxlength="64" placeholder="زیبایی در هر لحظه"></div>
 <div><label for="cta">دعوت به اقدام</label><input id="cta" name="cta" value="برای سفارش و اطلاعات بیشتر"></div></div>
-<div class="grid"><div><label for="text_provider">هوش مصنوعی متن و سناریو</label><select id="text_provider" name="text_provider"><option value="local">محلی (بدون API)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div>
-<div><label for="video_provider">موتور ساخت ویدیو</label><select id="video_provider" name="video_provider"><option value="local">محلی با FFmpeg</option><option value="replicate">AI Image-to-Video (Replicate)</option></select></div></div>
-<div class="grid"><div><label for="duration">مدت (ثانیه)</label><select id="duration" name="duration"><option>6</option><option selected>8</option><option>10</option><option>15</option><option>20</option></select></div>
-<div><label for="aspect">نسبت تصویر</label><select id="aspect" name="aspect"><option value="9:16">عمودی 9:16 (ریلز/استوری)</option><option value="16:9">افقی 16:9</option></select></div></div>
+<div class="grid"><div><label for="text_provider">مدل تولید متن</label><select id="text_provider" name="text_provider">
+<option value="local">محلی (بدون API)</option><option value="freellmapi">FreeLLMAPI Desktop</option><option value="openai">OpenAI</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div>
+<div><label for="video_provider">موتور تولید ویدیو</label><select id="video_provider" name="video_provider"><option value="auto" selected>خودکار (فقط سرویس‌های تأییدشده رایگان)</option><option value="freellmapi">FreeLLMAPI — CogVideoX Flash (۵ ویدیوی رایگان روزانه)</option><option value="local">محلی با FFmpeg (حرکت روی تصویر ثابت)</option><option value="replicate">Replicate (پولی؛ فقط با اجازه صریح)</option></select></div></div>
+<div class="grid"><div><label for="duration">مدت (ثانیه)</label><select id="duration" name="duration"><option>4</option><option selected>8</option><option>10</option><option>15</option><option>20</option></select></div>
+<div><label for="aspect">نسبت تصویر</label><select id="aspect" name="aspect"><option value="9:16">عمودی 9:16</option><option value="16:9">افقی 16:9</option></select></div></div>
 <button id="submit" type="submit">ساخت ویدیو</button></form>
-<div id="status" role="status"></div><div id="result"></div>
+<div id="status" role="status" aria-live="polite"></div><div id="result"></div>
 </section></main>
 <script>
 const form=document.querySelector('#form'),button=document.querySelector('#submit'),status=document.querySelector('#status'),result=document.querySelector('#result');
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-form.addEventListener('submit',async e=>{
- e.preventDefault();button.disabled=true;status.textContent='در حال آماده‌سازی سناریو و ویدیو…';result.replaceChildren();
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+form.addEventListener('submit',async event=>{
+ event.preventDefault();button.disabled=true;status.textContent='در حال ساخت سناریو و ویدیو…';result.replaceChildren();
  try{
-  const res=await fetch('/api/generate',{method:'POST',body:new FormData(form)}),data=await res.json();
-  if(!res.ok)throw new Error(data.detail||'خطای ناشناخته');
+  const response=await fetch('/api/generate',{method:'POST',body:new FormData(form)}),data=await response.json();
+  if(!response.ok)throw new Error(data.detail||'درخواست ناموفق بود');
+  let videoUrl=data.video_url;
   if(data.status_url){
-   status.textContent='درخواست به موتور ویدیوساز ارسال شد؛ منتظر آماده‌شدن ویدیو هستیم…';
-   let state='starting',info;
+   let state=data.status||'starting',info={};
    for(let i=0;i<180;i++){
-    await sleep(4000);
-    const poll=await fetch(data.status_url);info=await poll.json();
+    await wait(4000);const poll=await fetch(data.status_url);info=await poll.json();
     if(!poll.ok)throw new Error(info.detail||'خطا در بررسی وضعیت');
-    state=info.status;
-    if(state==='succeeded')break;
-    if(state==='failed'||state==='canceled')throw new Error(info.error||'ساخت ویدیو ناموفق بود.');
-    status.textContent='ویدیوی AI در حال تولید است… وضعیت: '+state;
+    state=info.status;if(state==='succeeded'){videoUrl=info.video_url;break}
+    if(state==='failed'||state==='canceled')throw new Error(info.error||'تولید ویدیو ناموفق بود');
+    status.textContent='ویدیوی هوش مصنوعی در حال تولید است… وضعیت: '+state;
    }
-   if(state!=='succeeded'||!info.video_url)throw new Error('زمان انتظار تمام شد؛ وضعیت کار را بعداً دوباره بررسی کن.');
-   data.video_url=info.video_url;
+   if(!videoUrl)throw new Error('زمان انتظار تمام شد؛ وضعیت را بعداً بررسی کن.');
   }
   status.textContent='ویدیو آماده شد.';
-  const video=document.createElement('video');video.controls=true;video.playsInline=true;video.src=data.video_url;
-  const links=document.createElement('p');links.className='links';const a=document.createElement('a');a.href=data.video_url;a.target='_blank';a.rel='noopener';a.download='persian-ad.mp4';a.textContent='دریافت ویدیو MP4';links.append(a);
-  if(data.subtitle_url){const s=document.createElement('a');s.href=data.subtitle_url;s.download='subtitles-fa.srt';s.textContent='دریافت زیرنویس SRT';links.append(s);}
+  const video=document.createElement('video');video.controls=true;video.playsInline=true;video.src=videoUrl;
+  const links=document.createElement('p');links.className='links';
+  const mp4=document.createElement('a');mp4.href=videoUrl;mp4.download='persian-ad.mp4';mp4.textContent='دریافت MP4';links.append(mp4);
+  if(data.subtitle_url){const srt=document.createElement('a');srt.href=data.subtitle_url;srt.download='subtitles-fa.srt';srt.textContent='دریافت زیرنویس SRT';links.append(srt)}
   result.append(video,links);
- }catch(err){status.textContent='خطا: '+err.message;}finally{button.disabled=false;}
+ }catch(error){status.textContent='خطا: '+error.message}
+ finally{button.disabled=false}
 });
 </script></body></html>

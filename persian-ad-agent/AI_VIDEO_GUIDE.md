@@ -1,26 +1,19 @@
-# AI providers and image-to-video
+# AI providers
 
-The app keeps its local FFmpeg renderer and adds optional remote AI providers.
+## Local-first workflow
+The recommended first test is fully local:
+- Text: `local`
+- Video: `local`
+- FFmpeg must be installed and available on PATH.
+This mode does not call external AI services.
 
-## Text and creative direction
-Choose one in the UI:
-- OpenAI: `OPENAI_API_KEY`, optional `OPENAI_MODEL`
-- Google Gemini: `GEMINI_API_KEY`, optional `GEMINI_MODEL`
-- Groq: `GROQ_API_KEY`, optional `GROQ_MODEL`
-- OpenRouter: `OPENROUTER_API_KEY`, optional `OPENROUTER_MODEL`
-- Local: deterministic copywriting, no API key
+## FreeLLMAPI text + image
+Set `FREELLMAPI_BASE_URL=http://127.0.0.1:31415/v1` and the unified gateway key in `FREELLMAPI_API_KEY`. The application fetches model IDs from `/models`, then tries a bounded list with a real multimodal chat-completion request. A model is saved only after a successful response with valid JSON. Failures such as 429, 503, unsupported image input, and malformed output are logged.
 
-The selected text model returns Persian headline/caption plus an English visual prompt. The prompt explicitly instructs the video model to preserve the product's identity, packaging, logo and colors.
+The automatic selector is intentionally bounded by `FREELLMAPI_MAX_MODEL_ATTEMPTS` (default 6, maximum 12). It is not a guarantee that a provider's upstream quota is available.
 
-## Video generation
-Choose `AI Image-to-Video (Replicate)` and set:
-- `REPLICATE_API_TOKEN`
-- `REPLICATE_VIDEO_MODEL` (a Replicate model slug that supports image-to-video)
-- `REPLICATE_VIDEO_IMAGE_FIELD` (the image input field required by that model; default: `first_frame_image`)
+## Replicate image-to-video
+Set `REPLICATE_API_TOKEN` and configure `REPLICATE_VIDEO_MODEL`. The model's input field names vary; `REPLICATE_VIDEO_IMAGE_FIELD`, `REPLICATE_VIDEO_DURATION_FIELD`, and `REPLICATE_VIDEO_ASPECT_FIELD` allow model-specific configuration. Check the selected model's Replicate schema before changing these values.
 
-Replicate model input schemas differ. If your selected model uses another image field name, set it in the environment. The adapter sends prompt and the image data URI by default. Set `REPLICATE_VIDEO_DURATION_FIELD` and/or `REPLICATE_VIDEO_ASPECT_FIELD` to the exact input field names only if your chosen model supports those inputs. Replicate model input schemas differ, so check the selected model's published schema.
-
-The endpoint returns a job status URL; the browser polls it until Replicate reports success/failure. The generated video is hosted at the URL returned by Replicate. Local FFmpeg mode continues to return a local MP4 and SRT.
-
-## Setup
-Copy `.env.example` to `.env`, configure keys, then start the app as usual. Never commit real API keys. Remote providers charge according to their own pricing and may retain uploaded images under their own terms.
+## Security
+Never commit real API keys. Use a local `.env` file; it is ignored by Git.
