@@ -42,3 +42,46 @@ def test_freeapi_settings_requires_unified_key(monkeypatch):
     monkeypatch.delenv("FREELLMAPI_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="FREELLMAPI_API_KEY"):
         _freeapi_settings()
+
+
+def test_freeapi_model_state_roundtrip(monkeypatch, tmp_path):
+    from app.ai import _load_saved_freeapi_model, _save_selected_freeapi_model, _freeapi_model_state_path
+
+    state_path = tmp_path / "model-state.json"
+    monkeypatch.setenv("FREELLMAPI_MODEL_STATE_FILE", str(state_path))
+    assert _load_saved_freeapi_model() is None
+    _save_selected_freeapi_model("vision-model-test")
+    assert _load_saved_freeapi_model() == "vision-model-test"
+
+
+def test_freeapi_model_candidates_prioritize_saved_and_configured(monkeypatch, tmp_path):
+    from app.ai import _freeapi_model_candidates, _save_selected_freeapi_model
+
+    monkeypatch.setenv("FREELLMAPI_MODEL_STATE_FILE", str(tmp_path / "model-state.json"))
+    monkeypatch.setenv("FREELLMAPI_MODEL_CANDIDATES", "custom-vision,another-model")
+    monkeypatch.setenv("FREELLMAPI_MAX_MODEL_ATTEMPTS", "4")
+    _save_selected_freeapi_model("previous-working-model")
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": [{"id": "qwen3-vl-30b"}, {"id": "plain-text-model"}]}
+
+    monkeypatch.setattr("app.ai.httpx.get", lambda *args, **kwargs: FakeResponse())
+    result = _freeapi_model_candidates("http://localhost/v1", "test-key", "gpt-oss-120b")
+    assert result == [
+        "previous-working-model",
+        "gpt-oss-120b",
+        "custom-vision",
+        "another-model",
+    ]
+
+
+def test_freeapi_settings_defaults_to_desktop_port(monkeypatch):
+    from app.ai import _freeapi_settings
+
+    monkeypatch.setenv("FREELLMAPI_API_KEY", "freellmapi-test-key")
+    monkeypatch.delenv("FREELLMAPI_BASE_URL", raising=False)
+    assert _freeapi_settings()[0] == "http://127.0.0.1:31415/v1"
