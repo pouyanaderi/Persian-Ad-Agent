@@ -1,47 +1,19 @@
-# AI providers and image-to-video
+# AI providers
 
-## Recommended: FreeLLMAPI (free-tier aggregator)
+## Local-first workflow
+The recommended first test is fully local:
+- Text: `local`
+- Video: `local`
+- FFmpeg must be installed and available on PATH.
+This mode does not call external AI services.
 
-FreeLLMAPI provides one OpenAI-compatible local gateway for chat, vision, image and video routes. The Persian Ad Agent uses it for both campaign copy/visual analysis and image-to-video generation.
+## FreeLLMAPI text + image
+Set `FREELLMAPI_BASE_URL=http://127.0.0.1:31415/v1` and the unified gateway key in `FREELLMAPI_API_KEY`. The application fetches model IDs from `/models`, then tries a bounded list with a real multimodal chat-completion request. A model is saved only after a successful response with valid JSON. Failures such as 429, 503, unsupported image input, and malformed output are logged.
 
-1. Install and start FreeLLMAPI: https://github.com/tashfeenahmed/freellmapi
-2. Open its dashboard at http://localhost:3001.
-3. Add provider keys/accounts that offer free tiers. Enable at least one chat model with vision support and one image-to-video model under Models → Video.
-4. Copy the unified API key from the FreeLLMAPI dashboard.
-5. Set these values in `.env`:
-   - `FREELLMAPI_BASE_URL=http://localhost:3001/v1`
-   - `FREELLMAPI_API_KEY=...`
-   - `FREELLMAPI_TEXT_MODEL=auto:smart`
-   - `FREELLMAPI_VIDEO_MODEL=auto`
-6. Select FreeLLMAPI for both text and video providers in the web interface.
+The automatic selector is intentionally bounded by `FREELLMAPI_MAX_MODEL_ATTEMPTS` (default 6, maximum 12). It is not a guarantee that a provider's upstream quota is available.
 
-The text request uses `POST /v1/chat/completions` with the uploaded image as a base64 data URL in an OpenAI-style `image_url` content block. The video request uses `POST /v1/videos/generations` with `prompt`, `image`, `duration` and `aspect_ratio`. The app expects the video endpoint to return MP4 bytes.
+## Replicate image-to-video
+Set `REPLICATE_API_TOKEN` and configure `REPLICATE_VIDEO_MODEL`. The model's input field names vary; `REPLICATE_VIDEO_IMAGE_FIELD`, `REPLICATE_VIDEO_DURATION_FIELD`, and `REPLICATE_VIDEO_ASPECT_FIELD` allow model-specific configuration. Check the selected model's Replicate schema before changing these values.
 
-**Cost and availability:** FreeLLMAPI is a router, not an unlimited free inference host. Free-tier usage depends on the upstream providers' quotas, availability, account requirements and terms. Some providers require their own API keys. Video support is provider/model-dependent; the router cannot guarantee a free video model is enabled or has remaining quota. A local FFmpeg fallback remains available but only animates the still image; it does not create AI-generated motion.
-
-## Other providers
-The app also retains optional direct OpenAI, Google Gemini, Groq, OpenRouter and Replicate adapters. Configure their API keys in `.env` only if you choose those providers.
-
-## Local setup (Windows PowerShell)
-```powershell
-cd persian-ad-agent
-python -m venv .venv
-.venv\\Scripts\\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-uvicorn app.main:app --reload
-```
-
-Never commit real API keys.
-
-
-## Automatic FreeLLMAPI text and vision model selection
-
-When `text_provider=freellmapi` is used, the app probes a bounded list of available FreeLLMAPI models using the actual campaign request and uploaded product image. A model is accepted only if the request succeeds and its response contains parseable JSON with the advertising fields. Failed attempts (including HTTP 429/503 and unsupported image input) are logged through the application logger. The first working model is saved to `./data/freellmapi-model.json` and tried first on the next generation.
-
-Configure:
-- `FREELLMAPI_MAX_MODEL_ATTEMPTS` (default `8`, maximum `20`) to cap probing.
-- `FREELLMAPI_MODEL_CANDIDATES` as an optional comma-separated list of preferred model IDs.
-- `FREELLMAPI_MODEL_STATE_FILE` to change the saved-model state path.
-
-The configured `FREELLMAPI_TEXT_MODEL` is treated as the first preferred candidate (unless it is an automatic alias such as `auto:smart`). The selector discovers available models from `/models`, prioritizes IDs that suggest vision/multimodal support, and falls back through the bounded candidate list. This selection covers text generation and product-image analysis; video generation remains a separate provider capability.
+## Security
+Never commit real API keys. Use a local `.env` file; it is ignored by Git.

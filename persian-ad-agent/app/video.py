@@ -1,21 +1,131 @@
-"""Local, no-API video renderer using FFmpeg and Pillow."""
+"""Local still-image-to-MP4 renderer powered by Pillow and FFmpeg."""
 from __future__ import annotations
-import os, shutil, subprocess, textwrap
+
+import shutil
+import subprocess
+import tempfile
+import textwrap
 from pathlib import Path
+
 from PIL import Image, ImageDraw, ImageFont, features
 
-W, H = 720, 1280
+SIZE = {"9:16": (720, 1280), "16:9": (1280, 720)}
+FPS = 24
 
-def find_font(configured: str | None = None) -> str:
+
+def _font_path(configured: str | None = None) -> str:
     candidates = [
         configured,
+        "C:/Windows/Fonts/tahoma.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/segoeui.ttf",
         "/usr/share/fonts/truetype/vazirmatn/Vazirmatn-Regular.ttf",
         "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/Library/Fonts/Arial Unicode.ttf",
-        "C:/Windows/Fonts/arial.ttf",
     ]
     for candidate in candidates:
         if candidate and Path(candidate).is_file():
-            return candidate
-    raise RuntimeError("ÙÙˆÙ†Øª ÙØ§Ø±Ø³ÛŒ Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯. ÛŒÚ© ÙÙˆÙ†Øª ÙØ§Ø±Ø³ÛŒ Ù†ØµØ¨ Ú©Ù†ÛŒØ¯ ÛŒØ§ FONT_PATH ƒbÇbœƒb¿bÄ€¹•¹Øƒb«fbãn3fƒj§fn3b¼¸ˆ¤()‘•˜}™½¹Ð¡Á…Ñ èÍÑÈ°Í¥é”è¥¹Ð¤è(€€€É•ÑÕÉ¸%µ…•½¹Ð¹ÑÉÕ•ÑåÁ”¡Á…Ñ °Í¥é”°±…å½ÕÑ}•¹¥¹”õ%µ…•½¹Ð¹1…å½ÕÐ¹IE4¤()‘•˜µ…­•}½Ù•É±…ä¡Á…Ñ èA…Ñ °¡•…‘±¥¹”èÍÑÈ°Ñ„èÍÑÈ°™½¹Ñ}Á…Ñ èÍÑÈ¤è(€€€€ŒQÉ…¹ÍÁ…É•¹Ð‰½ÑÑ½´‰…¹¹•È°Ý¥Ñ É…‰¥Œ½A•ÉÍ¥…¸Í¡…Á¥¹œÝ¡•¸A¥±±½Ü¥Ì‰Õ¥±ÐÝ¥Ñ ±¥‰É…Å´¸(€€€½Ù•É±…ä€ô%µ…”¹¹•Ü ‰I	ˆ°€¡\° ¤°€ À°€À°€À°€À¤¤(€€€‘É…Ü€ô%µ…•É…Ü¹É…Ü¡½Ù•É±…ä¤(€€€‘É…Ü¹É½Õ¹‘•‘}É•Ñ…¹±”  Èà°€äÌÀ°\´Èà°€ÄÈÌà¤°É…‘¥ÕÌôÈà°™¥±°ô à°€ÄÈ°€ÈÀ°€ÈÀÔ¤¤(€€€™}¡•…€ô}™½¹Ð¡™½¹Ñ}Á…Ñ °€ÐÈ¤(€€€™}Ñ„€ô}™½¹Ð¡™½¹Ñ}Á…Ñ °€ÌÀ¤(€€€€Œ-••ÀÑ¡”¡•…‘¥¹œÍ¡½ÉÐ…¹ÝÉ…À½¸Ý½É‰½Õ¹‘…É¥•Ì¸(€€€Ý½É‘Ì°±¥¹•Ì°ÕÉÉ•¹Ð€ô¡•…‘±¥¹”¹ÍÁ±¥Ð ¤°mt°€ˆˆ(€€€™½ÈÝ½É¥¸Ý½É‘Ìè(€€€€€€€…¹‘¥‘…Ñ”€ô€¡ÕÉÉ•¹Ð€¬€ˆ€ˆ€¬Ý½É¤¹ÍÑÉ¥À ¤(€€€€€€€¥˜‘É…Ü¹Ñ•áÑ‰‰½à  À°€À¤°…¹‘¥‘…Ñ”°™½¹Ðõ™}¡•…°‘¥É•Ñ¥½¸ô‰ÉÑ°ˆ¥lÉt€ðô\´ÄÀÀè(€€€€€€€€€€€ÕÉÉ•¹Ð€ô…¹‘¥‘…Ñ”(€€€€€€€•±Í”è(€€€€€€€€€€€¥˜ÕÉÉ•¹Ðè±¥¹•Ì¹…ÁÁ•¹¡ÕÉÉ•¹Ð¤(€€€€€€€€€€€ÕÉÉ•¹Ð€ôÝ½É(€€€¥˜ÕÉÉ•¹Ðè±¥¹•Ì¹…ÁÁ•¹¡ÕÉÉ•¹Ð¤(€€€±¥¹•Ì€ô±¥¹•ÍlèÉt(€€€ä€ô€äàÀ(€€€™½È±¥¹”¥¸±¥¹•Ìè(€€€€€€€‘É…Ü¹Ñ•áÐ ¡\´Ôà°ä¤°±¥¹”°™½¹Ðõ™}¡•…°™¥±°ô ÈÔÔ°ÈÔÔ°ÈÔÔ°ÈÔÔ¤°…¹¡½Èô‰É„ˆ°‘¥É•Ñ¥½¸ô‰ÉÑ°ˆ°±…¹Õ…”ô‰™„ˆ¤(€€€€€€€ä€¬ô€Ôà(€€€‘É…Ü¹±¥¹”  ÜÀ°€ÄÄÄÀ°\´ÜÀ°€ÄÄÄÀ¤°™¥±°ô ÈÔÔ°ÈÔÔ°ÈÔÔ°äÔ¤°Ý¥‘Ñ ôÈ¤(€€€‘É…Ü¹Ñ•áÐ ¡\´Ôà°€ÄÄÔÀ¤°Ñ…lèÔÉt°™½¹Ðõ™}Ñ„°™¥±°ô ÈÔÔ°ÈÈÐ°ÄÈÔ°ÈÔÔ¤°…¹¡½Èô‰É„ˆ°‘¥É•Ñ¥½¸ô‰ÉÑ°ˆ°±…¹Õ…”ô‰™„ˆ¤(€€€½Ù•É±…ä¹Í…Ù”¡Á…Ñ ¤()‘•˜É•¹‘•É}Ù¥‘•¼¡¥µ…•}Á…Ñ èA…Ñ °½ÕÑÁÕÑ}Á…Ñ èA…Ñ °ÍÉÑ}Á…Ñ èA…Ñ °¡•…‘±¥¹”èÍÑÈ°(€€€€€€€€€€€€€€€€…ÁÑ¥½¸èÍÑÈ°‘ÕÉ…Ñ¥½¸è¥¹Ð€ô€à°…ÍÁ•ÐèÍÑÈ€ô€ˆäèÄØˆ°(€€€€€€€€€€€€€€€€™™µÁ•}‰¥¸èÍÑÈ€ô€‰™™µÁ•œˆ°™½¹Ñ}Á…Ñ èÍÑÈð9½¹”€ô9½¹”¤€´ø9½¹”è(€€€¥˜¹½ÐÍ¡ÕÑ¥°¹Ý¡¥ ¡™™µÁ•}‰¥¸¤…¹¹½ÐA…Ñ ¡™™µÁ•}‰¥¸¤¹¥Í}™¥±” ¤è(€€€€€€€É…¥Í”IÕ¹Ñ¥µ•ÉÉ½È ‰µÁ•œƒfûn3b¿bœƒfbÓb¼¸ƒb‹fƒbÇbœƒfb×b ƒj§fn3b¼ƒf ƒb¿bÄAQ ƒfbÇbŸbÄƒb¿fn3b¼¸ˆ¤(€€€¥˜‘ÕÉ…Ñ¥½¸€ð€Ð½È‘ÕÉ…Ñ¥½¸€ø€ÈÀè(€€€€€€€É…¥Í”Y…±Õ•ÉÉ½È ‹fb¿b¨ƒf#n3b¿n3f ƒb£bŸn3b¼ƒb£n3fƒnÐƒb«bœƒnËnÀƒb¯bŸfn3fƒb£bŸbÓb¼¸ˆ¤(€€€±½‰…°\° (€€€¥˜…ÍÁ•Ð€ôô€ˆÄØèäˆè(€€€€€€€\° €ô€ÄÈàÀ°€ÜÈÀ(€€€•±Í”è(€€€€€€€\° €ô€ÜÈÀ°€ÄÈàÀ(€€€™½¹Ð€ô™¥¹‘}™½¹Ð¡™½¹Ñ}Á…Ñ ¤(€€€©½‰‘¥È€ô½ÕÑÁÕÑ}Á…Ñ ¹Á…É•¹Ð(€€€ÁÉ•Á…É•€ô©½‰‘¥È€¼€‰ÁÉ•Á…É•¹©Áœˆ(€€€½Ù•É±…å}Á…Ñ €ô©½‰‘¥È€¼€‰½Ù•É±…ä¹Á¹œˆ(€€€ÑÉäè(€€€€€€€Ý¥Ñ %µ…”¹½Á•¸¡¥µ…•}Á…Ñ ¤…Ì¥´è(€€€€€€€€€€€¥´€ô¥´¹½¹Ù•ÉÐ ‰Iˆ¤(€€€€€€€€€€€€ŒÉ½ÀÑ¼Ñ…É•ÐÉ…Ñ¥¼°ÁÉ•Í•ÉÙ¥¹œ„•¹Ñ•É•½µÁ½Í¥Ñ¥½¸¸(€€€€€€€€€€€Ñ…É•Ñ}É…Ñ¥¼€ô\€¼ (€€€€€€€€€€€É…Ñ¥¼€ô¥´¹Ý¥‘Ñ €¼¥´¹¡•¥¡Ð(€€€€€€€€€€€¥˜É…Ñ¥¼€øÑ…É•Ñ}É…Ñ¥¼è(€€€€€€€€€€€€€€€¹Ü€ô¥¹Ð¡¥´¹¡•¥¡Ð€¨Ñ…É•Ñ}É…Ñ¥¼¤(€€€€€€€€€€€€€€€±•™Ð€ô€¡¥´¹Ý¥‘Ñ €´¹Ü¤€¼¼€È(€€€€€€€€€€€€€€€¥´€ô¥´¹É½À ¡±•™Ð°€À°±•™Ð­¹Ü°¥´¹¡•¥¡Ð¤¤(€€€€€€€€€€€•±¥˜É…Ñ¥¼€ðÑ…É•Ñ}É…Ñ¥¼è(€€€€€€€€€€€€€€€¹ €ô¥¹Ð¡¥´¹Ý¥‘Ñ €¼Ñ…É•Ñ}É…Ñ¥¼¤(€€€€€€€€€€€€€€€Ñ½À€ô€¡¥´¹¡•¥¡Ð€´¹ ¤€¼¼€È(€€€€€€€€€€€€€€€¥´€ô¥´¹É½À  À°Ñ½À°¥´¹Ý¥‘Ñ °Ñ½À­¹ ¤¤(€€€€€€€€€€€¥´€ô¥´¹É•Í¥é” ¡\° ¤°%µ…”¹I•Í…µÁ±¥¹œ¹19i=L¤(€€€€€€€€€€€¥´¹Í…Ù”¡ÁÉ•Á…É•°ÅÕ…±¥ÑäôäÐ¤(€€€€€€€€ŒI”µÉ•¹‘•È½Ù•É±…äÑ¼ÕÉÉ•¹Ð…ÍÁ•ÐÉ…Ñ¥¼¸=Ù•É±…ä½½É‘¥¹…Ñ•Ì…É”…ÕÑ¡½É•™½ÈÁ½ÉÑÉ…¥Ðì(€€€€€€€€ŒÍ…±”½Ù•É±…äÝ¡•¸É•¹‘•É¥¹œ±…¹‘Í…Á”¸(€€€€€€€µ…­•}½Ù•É±…ä¡½Ù•É±…å}Á…Ñ °¡•…‘±¥¹”°€‹b£bÇbŸn0ƒbÏfbŸbÇbÐƒf ƒbŸbßfbŸbçbŸb¨ƒb£n3bÓb«bÄˆ°™½¹Ð¤(€€€€€€€¥˜…ÍÁ•Ð€ôô€ˆÄØèäˆè(€€€€€€€€€€€Ý¥Ñ %µ…”¹½Á•¸¡½Ù•É±…å}Á…Ñ ¤…Ì½Øè(€€€€€€€€€€€€€€€½Ø€ô½Ø¹É•Í¥é” ¡\± ¤°%µ…”¹I•Í…µÁ±¥¹œ¹19i=L¤(€€€€€€€€€€€€€€€½Ø¹Í…Ù”¡½Ù•É±…å}Á…Ñ ¤(€€€€€€€€ŒUÍ”„Í±½Üé½½´µ¥¸…¹½Ù•É±…ä¸Q¡”É•ÍÕ±Ð¥Ì‘•Ñ•Éµ¥¹¥ÍÑ¥Œ…¹Ý½É­ÌÝ¥Ñ¡½ÕÐ$A%Ì¸(€€€€€€€Ù˜€ô˜‰é½½µÁ…¸õèôµ¥¸¡é½½´¬À¸ÀÀÀà°Ä¸Àà¤œéõí‘ÕÉ…Ñ¥½¸¨ÈÕôéÌõí]õáí!ôé™ÁÌôÈÔ±™½Éµ…ÐõåÕØÐÈÁÀˆ(€€€€€€€µ€ôl(€€€€€€€€€€€™™µÁ•}‰¥¸°€ˆµäˆ°€ˆµ±½½Àˆ°€ˆÄˆ°€ˆµ¤ˆ°ÍÑÈ¡ÁÉ•Á…É•¤°€ˆµ¤ˆ°ÍÑÈ¡½Ù•É±…å}Á…Ñ ¤°(€€€€€€€€€€€€ˆµ™¥±Ñ•É}½µÁ±•àˆ°˜‰lÀéÙuíÙ™õm‰…Í•tím‰…Í•ulÄéÙu½Ù•É±…äôÀèÀé™½Éµ…Ðõ…ÕÑ½mÙtˆ°(€€€€€€€€€€€€ˆµµ…Àˆ°€‰mÙtˆ°€ˆµÐˆ°ÍÑÈ¡‘ÕÉ…Ñ¥½¸¤°€ˆµ…¸ˆ°€ˆµŒéØˆ°€‰±¥‰àÈØÐˆ°(€€€€€€€€€€€€ˆµÁÉ•Í•Ðˆ°€‰µ•‘¥Õ´ˆ°€ˆµÉ˜ˆ°€ˆÈÈˆ°€ˆµµ½Ù™±…Ìˆ°€ˆ­™…ÍÑÍÑ…ÉÐˆ°ÍÑÈ¡½ÕÑÁÕÑ}Á…Ñ ¤(€€€€€€€t(€€€€€€€É•ÍÕ±Ð€ôÍÕ‰ÁÉ½•ÍÌ¹ÉÕ¸¡µ°…ÁÑÕÉ•}½ÕÑÁÕÐõQÉÕ”°Ñ•áÐõQÉÕ”°Ñ¥µ•½ÕÐõµ…à ÄÈÀ°‘ÕÉ…Ñ¥½¸¨ÌÀ¤¤(€€€€€€€¥˜É•ÍÕ±Ð¹É•ÑÕÉ¹½‘”€„ô€Àè(€€€€€€€€€€€É…¥Í”IÕ¹Ñ¥µ•ÉÉ½È ‰µÁ•œƒfb«f#bŸfbÏb¨ƒf#n3b¿n3f ƒbÇbœƒb£bÏbŸbËb¼è€ˆ€¬É•ÍÕ±Ð¹ÍÑ‘•ÉÉl´ÄÈÀÀét¤(€€€€€€€€ŒMÕ‰Ñ¥Ñ±”Í¥‘•…Èè‰…Í¥ŒMIP™¥±”™½ÈÕÍ”¥¸•‘¥Ñ½ÉÌ½Í½¥…°Á±…Ñ™½ÉµÌ¸(€€€€€€€Ñ•áÐ€ô…ÁÑ¥½¸¹É•Á±…” ‰qÈˆ°€ˆˆ¤¹ÍÑÉ¥À ¤(€€€€€€€‘•˜ÑÌ¡Í•Œè¥¹Ð¤€´øÍÑÈè(€€€€€€€€€€€É•ÑÕÉ¸˜ˆÀÀèÀÀéíÍ•ŒèÀÉ‘ô°ÀÀÀˆ(€€€€€€€µ¥‘Á½¥¹Ð€ôµ…à È°‘ÕÉ…Ñ¥½¸€´€È¤(€€€€€€€ÍÉÑ}Á…Ñ ¹ÝÉ¥Ñ•}Ñ•áÐ (€€€€€€€€€€€˜ˆÅq¹íÑÌ À¥ô€´´øíÑÌ¡µ¥‘Á½¥¹Ð¥õq¹íÑ•áÑõq¹q¸ˆ(€€€€€€€€€€€˜ˆÉq¹íÑÌ¡µ¥‘Á½¥¹Ð¥ô€´´øíÑÌ¡‘ÕÉ…Ñ¥½¸¥õq¹í¡•…‘±¥¹•õq¸ˆ°(€€€€€€€€€€€•¹½‘¥¹œô‰ÕÑ˜´àˆ(€€€€€€€€¤(€€€™¥¹…±±äè(€€€€€€€™½ÈÀ¥¸€¡ÁÉ•Á…É•°½Ù•É±…å}Á…Ñ ¤è(€€€€€€€€€€€ÑÉäèÀ¹Õ¹±¥¹¬¡µ¥ÍÍ¥¹}½¬õQÉÕ”¤(€€€€€€€€€€€•á•ÁÐá•ÁÑ¥½¸èÁ…ÍÌ(
+            return str(candidate)
+    raise RuntimeError("No Unicode font found. Set FONT_PATH to a .ttf font (Vazirmatn or Tahoma recommended).")
+
+
+def _fit_image(source: Image.Image, size: tuple[int, int]) -> Image.Image:
+    width, height = size
+    ratio = max(width / source.width, height / source.height)
+    resized = source.resize((round(source.width * ratio), round(source.height * ratio)), Image.Resampling.LANCZOS)
+    left = (resized.width - width) // 2
+    top = (resized.height - height) // 2
+    return resized.crop((left, top, left + width, top + height))
+
+
+def _wrap(text: str, font: ImageFont.FreeTypeFont, max_width: int, draw: ImageDraw.ImageDraw) -> list[str]:
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        trial = f"{current} {word}".strip()
+        if current and draw.textbbox((0, 0), trial, font=font)[2] > max_width:
+            lines.append(current)
+            current = word
+        else:
+            current = trial
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
+def _draw_text(draw: ImageDraw.ImageDraw, xy: tuple[int, int], text: str, font: ImageFont.FreeTypeFont,
+               fill: str, max_width: int, line_spacing: int = 12) -> int:
+    y = xy[1]
+    direction = "rtl" if features.check("raqm") else None
+    for paragraph in text.splitlines() or [""]:
+        for line in _wrap(paragraph, font, max_width, draw):
+            kwargs = {"font": font, "fill": fill, "anchor": "ra", "stroke_width": 1, "stroke_fill": "#202020"}
+            if direction:
+                kwargs["direction"] = direction
+            draw.text((xy[0] + max_width, y), line, **kwargs)
+            box = draw.textbbox((0, 0), line or " ", font=font, direction=direction) if direction else draw.textbbox((0, 0), line or " ", font=font)
+            y += max(1, box[3] - box[1]) + line_spacing
+    return y
+
+
+def _make_srt(path: Path, headline: str, caption: str, duration: int) -> None:
+    end = f"00:00:{duration:02d},000"
+    text = f"1\n00:00:00,000 --> {end}\n{headline}\n\n2\n00:00:00,000 --> {end}\n{caption}\n"
+    path.write_text(text, encoding="utf-8")
+
+
+def render_video(image_path: str | Path, output_path: str | Path, subtitle_path: str | Path,
+                 headline: str, caption: str, duration: int = 8, aspect: str = "9:16",
+                 ffmpeg_bin: str = "ffmpeg", font_path: str | None = None) -> Path:
+    if aspect not in SIZE:
+        raise ValueError("aspect must be 9:16 or 16:9")
+    if not 4 <= int(duration) <= 20:
+        raise ValueError("duration must be between 4 and 20 seconds")
+    executable = shutil.which(ffmpeg_bin) if not Path(ffmpeg_bin).is_file() else ffmpeg_bin
+    if not executable:
+        raise RuntimeError(f"FFmpeg executable not found: {ffmpeg_bin}")
+
+    output = Path(output_path)
+    subtitles = Path(subtitle_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    subtitles.parent.mkdir(parents=True, exist_ok=True)
+    width, height = SIZE[aspect]
+    font_file = _font_path(font_path)
+
+    with Image.open(image_path) as original:
+        canvas = _fit_image(original.convert("RGB"), (width, height)).convert("RGBA")
+
+    # A dark translucent lower panel keeps the product visible and text readable.
+    panel_height = int(height * (0.36 if aspect == "9:16" else 0.43))
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    panel = Image.new("RGBA", (width, panel_height), (8, 12, 20, 190))
+    overlay.alpha_composite(panel, (0, height - panel_height))
+    canvas = Image.alpha_composite(canvas, overlay)
+    draw = ImageDraw.Draw(canvas)
+    title_font = ImageFont.truetype(font_file, size=max(30, int(width * 0.052)))
+    body_font = ImageFont.truetype(font_file, size=max(22, int(width * 0.031)))
+    margin = int(width * 0.075)
+    y = height - panel_height + int(panel_height * 0.16)
+    y = _draw_text(draw, (margin, y), headline[:100], title_font, "#FFFFFF", width - 2 * margin, 10)
+    y += int(height * 0.018)
+    _draw_text(draw, (margin, y), caption[:500], body_font, "#F0F2F5", width - 2 * margin, 8)
+
+    with tempfile.TemporaryDirectory(prefix="persian-ad-") as temp_dir:
+        poster = Path(temp_dir) / "poster.png"
+        canvas.convert("RGB").save(poster, format="PNG", optimize=True)
+        frames = duration * FPS
+        zoom = f"zoompan=z='min(zoom+0.00045,1.08)':d=1:s={width}x{height}:fps={FPS},format=yuv420p"
+        command = [
+            str(executable), "-hide_banner", "-loglevel", "error", "-y",
+            "-loop", "1", "-i", str(poster), "-vf", zoom,
+            "-frames:v", str(frames), "-an", "-c:v", "libx264",
+            "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart", str(output),
+        ]
+        result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if result.returncode:
+            raise RuntimeError(f"FFmpeg failed: {(result.stderr or result.stdout)[-2000:]}")
+    _make_srt(subtitles, headline, caption, duration)
+    return output
