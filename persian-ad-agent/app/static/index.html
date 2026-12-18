@@ -16,7 +16,7 @@ button:disabled{opacity:.5;cursor:wait}#status{margin-top:18px;line-height:1.8;w
 </style></head>
 <body><main><section class="card">
 <h1>Persian Ad Agent</h1>
-<p class="muted">از تصویر محصول و توضیح کوتاه، یک ویدیوی تبلیغاتی بساز. حالت محلی بدون API کار می‌کند؛ اتصال مدل هوش مصنوعی اختیاری است.</p>
+<p class="muted">از تصویر محصول و توضیح کوتاه، یک ویدیوی تبلیغاتی بساز. حالت خودکار فقط از Providerهایی استفاده می‌کند که صراحتاً رایگان علامت‌گذاری شده‌اند؛ اگر Provider رایگان آماده نباشد، خطا می‌دهد و سراغ سرویس پولی نمی‌رود.</p>
 <form id="form">
 <label for="image">تصویر محصول</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
 <label for="description">توضیحات محصول و سبک تبلیغ</label><textarea id="description" name="description" minlength="3" maxlength="1200" required placeholder="مثلاً: یک عطر مینیمال و لوکس؛ ویدیو مناسب ریلز اینستاگرام"></textarea>
@@ -24,7 +24,7 @@ button:disabled{opacity:.5;cursor:wait}#status{margin-top:18px;line-height:1.8;w
 <div><label for="cta">دعوت به اقدام</label><input id="cta" name="cta" value="برای سفارش و اطلاعات بیشتر"></div></div>
 <div class="grid"><div><label for="text_provider">مدل تولید متن</label><select id="text_provider" name="text_provider">
 <option value="local">محلی (بدون API)</option><option value="freellmapi">FreeLLMAPI Desktop</option><option value="openai">OpenAI</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div>
-<div><label for="video_provider">موتور تولید ویدیو</label><select id="video_provider" name="video_provider"><option value="local">محلی با FFmpeg (بدون API)</option><option value="replicate">هوش مصنوعی (Replicate؛ نیازمند اعتبار API)</option></select></div></div>
+<div><label for="video_provider">موتور تولید ویدیو</label><select id="video_provider" name="video_provider"><option value="auto" selected>خودکار (فقط سرویس‌های تأییدشده رایگان)</option><option value="freellmapi">FreeLLMAPI — CogVideoX Flash (۵ ویدیوی رایگان روزانه)</option><option value="local">محلی با FFmpeg (حرکت روی تصویر ثابت)</option><option value="replicate">Replicate (پولی؛ فقط با اجازه صریح)</option></select></div></div>
 <div class="grid"><div><label for="duration">مدت (ثانیه)</label><select id="duration" name="duration"><option>4</option><option selected>8</option><option>10</option><option>15</option><option>20</option></select></div>
 <div><label for="aspect">نسبت تصویر</label><select id="aspect" name="aspect"><option value="9:16">عمودی 9:16</option><option value="16:9">افقی 16:9</option></select></div></div>
 <button id="submit" type="submit">ساخت ویدیو</button></form>
