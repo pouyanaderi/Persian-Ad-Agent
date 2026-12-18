@@ -7,7 +7,10 @@ A local-first Persian product advertising video generator. The rebuilt applicati
 - Local MP4 generation with Pillow + FFmpeg; no API key is required for this mode.
 - Optional FreeLLMAPI text/vision integration with bounded model probing, logs, and last-known-good model persistence.
 - Optional OpenAI, Groq, and OpenRouter text providers.
-- Optional Replicate image-to-video integration.
+- Free-first video routing through the FreeLLMAPI Desktop video endpoint (requires explicit confirmation that its configured routes are free).
+- Replicate image-to-video is disabled by default and requires explicit paid-provider opt-in.
+- Automatic mode never falls back to a paid provider; if no verified free provider is configured, it returns a clear error.
+- Local FFmpeg output is a still-image animation, not AI-generated motion.
 - UTF-8 SRT subtitles, automated tests, and GitHub Actions CI.
 
 ## Windows quick start
