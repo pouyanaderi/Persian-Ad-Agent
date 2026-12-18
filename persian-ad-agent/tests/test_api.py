@@ -82,4 +82,4 @@ def test_replicate_requires_explicit_paid_opt_in(monkeypatch, tmp_path):
         files={"image": ("product.png", _png_bytes(), "image/png")},
     )
     assert response.status_code == 403
-    assert "explicit opt-in" in response.json()["detail"]
+    assert "explicitly enable" in response.json()["detail"]
