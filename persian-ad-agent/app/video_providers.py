@@ -1,8 +1,7 @@
 """Video provider adapters with an explicit free-only safety gate.
 
-FreeLLMAPI is treated as free only when the operator explicitly confirms that
-its configured video catalog contains free routes. The app never assumes that
-a free desktop gateway makes upstream generation free.
+FreeLLMAPI's CogVideoX Flash route is selected explicitly. The app only uses
+this route in auto mode after the operator confirms the free catalog setting.
 """
 from __future__ import annotations
 
@@ -15,10 +14,16 @@ from typing import Any
 import httpx
 
 logger = logging.getLogger("persian_ad_agent.video_providers")
+DEFAULT_FREE_VIDEO_MODEL = "cogvideox-flash"
 
 
 def _truthy(name: str, default: str = "false") -> bool:
     return os.getenv(name, default).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def configured_free_video_model() -> str:
+    """Return the explicitly configured free model, defaulting to CogVideoX Flash."""
+    return (os.getenv("FREELLMAPI_VIDEO_MODEL") or DEFAULT_FREE_VIDEO_MODEL).strip()
 
 
 def free_video_provider_ready() -> bool:
@@ -30,18 +35,28 @@ def free_video_provider_ready() -> bool:
 
 
 def available_video_providers() -> list[dict[str, Any]]:
-    providers: list[dict[str, Any]] = [
-        {"id": "auto", "name": "Automatic (free providers only)", "available": free_video_provider_ready()},
+    return [
+        {
+            "id": "auto",
+            "name": "Automatic (free providers only)",
+            "available": free_video_provider_ready(),
+        },
         {"id": "local", "name": "Local FFmpeg (still-image animation)", "available": True},
-        {"id": "freellmapi", "name": "FreeLLMAPI video gateway", "available": free_video_provider_ready()},
+        {
+            "id": "freellmapi",
+            "name": "FreeLLMAPI — CogVideoX Flash (5 free videos/day)",
+            "available": free_video_provider_ready(),
+            "model": configured_free_video_model(),
+            "free_daily_limit": 5,
+        },
         {
             "id": "replicate",
             "name": "Replicate (paid; explicit opt-in)",
-            "available": _truthy("REPLICATE_VIDEO_ALLOW_PAID") and bool(os.getenv("REPLICATE_API_TOKEN", "").strip()),
+            "available": _truthy("REPLICATE_VIDEO_ALLOW_PAID")
+            and bool(os.getenv("REPLICATE_API_TOKEN", "").strip()),
             "paid": True,
         },
     ]
-    return providers
 
 
 def _image_data_uri(image_path: str | Path) -> str:
@@ -78,15 +93,16 @@ async def generate_freellmapi_video(
     if not key:
         raise RuntimeError("FREELLMAPI_API_KEY is not configured")
 
+    model = configured_free_video_model()
+    if not model:
+        raise RuntimeError("FREELLMAPI_VIDEO_MODEL cannot be empty")
     payload: dict[str, Any] = {
+        "model": model,
         "prompt": prompt,
         "duration": int(duration),
         "aspect_ratio": aspect,
         "image": _image_data_uri(image_path),
     }
-    model = os.getenv("FREELLMAPI_VIDEO_MODEL", "auto").strip()
-    if model and model.lower() not in {"auto", "none"}:
-        payload["model"] = model
 
     timeout = httpx.Timeout(
         float(os.getenv("FREELLMAPI_VIDEO_TIMEOUT_SECONDS", "900")),
@@ -115,5 +131,5 @@ async def generate_freellmapi_video(
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(data)
-    logger.info("FreeLLMAPI generated MP4: %s (%d bytes)", output, len(data))
+    logger.info("FreeLLMAPI generated MP4 with %s: %s (%d bytes)", model, output, len(data))
     return output
