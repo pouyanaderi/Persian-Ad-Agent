@@ -1,8 +1,8 @@
-__pycache__/
-*.py[cod]
 .venv/
+__pycache__/
+.pytest_cache/
 .env
 data/
-.pytest_cache/
-.coverage
-.DS_Store
+*.py[cod]
+*.mp4
+*.srt
