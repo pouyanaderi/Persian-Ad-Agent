@@ -33,3 +33,15 @@ uvicorn app.main:app --reload
 ```
 
 Never commit real API keys.
+
+
+## Automatic FreeLLMAPI text and vision model selection
+
+When `text_provider=freellmapi` is used, the app probes a bounded list of available FreeLLMAPI models using the actual campaign request and uploaded product image. A model is accepted only if the request succeeds and its response contains parseable JSON with the advertising fields. Failed attempts (including HTTP 429/503 and unsupported image input) are logged through the application logger. The first working model is saved to `./data/freellmapi-model.json` and tried first on the next generation.
+
+Configure:
+- `FREELLMAPI_MAX_MODEL_ATTEMPTS` (default `8`, maximum `20`) to cap probing.
+- `FREELLMAPI_MODEL_CANDIDATES` as an optional comma-separated list of preferred model IDs.
+- `FREELLMAPI_MODEL_STATE_FILE` to change the saved-model state path.
+
+The configured `FREELLMAPI_TEXT_MODEL` is treated as the first preferred candidate (unless it is an automatic alias such as `auto:smart`). The selector discovers available models from `/models`, prioritizes IDs that suggest vision/multimodal support, and falls back through the bounded candidate list. This selection covers text generation and product-image analysis; video generation remains a separate provider capability.
