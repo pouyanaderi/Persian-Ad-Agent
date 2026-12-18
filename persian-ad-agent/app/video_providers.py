@@ -153,7 +153,7 @@ async def generate_freellmapi_video(
                 f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
                 f"crop={width}:{height},setsar=1[bg];"
                 f"[1:v]scale={product_width}:-1:force_original_aspect_ratio=decrease[product];"
-                "[bg][product]overlay=x=(W-w)/2:y=H-h-48:shortest=1,format=yuv420p[v]"
+                "[bg][product]overlay=x=(W-w)/2:y=H-h-48:eof_action=repeat,format=yuv420p[v]"
             ),
             "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "medium",
             "-crf", "23", "-movflags", "+faststart", str(output),
