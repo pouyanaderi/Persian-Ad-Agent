@@ -1,36 +1,42 @@
 # Persian Ad Agent
 
-A local-first Persian product advertising video generator. The rebuilt application lives in [`persian-ad-agent/`](persian-ad-agent/).
+A local-first Persian product advertising video generator. The application source lives in [`persian-ad-agent/`](persian-ad-agent/).
 
-## What works
+## Features
+
 - Persian RTL web interface for uploading a product image and campaign brief.
-- Local MP4 generation with Pillow + FFmpeg; no API key is required for this mode.
-- Optional FreeLLMAPI text/vision integration with bounded model probing, logs, and last-known-good model persistence.
-- Optional OpenAI, Groq, and OpenRouter text providers.
-- Free-first video routing through the FreeLLMAPI Desktop video endpoint (requires explicit confirmation that its configured routes are free).
-- Replicate image-to-video is disabled by default and requires explicit paid-provider opt-in.
-- Automatic mode never falls back to a paid provider; if no verified free provider is configured, it returns a clear error.
-- Local FFmpeg output is a still-image animation, not AI-generated motion.
-- UTF-8 SRT subtitles, automated tests, and GitHub Actions CI.
+- Local MP4 generation with Pillow and FFmpeg; no API key is required for this mode.
+- Optional AI integrations for text, image analysis, and video generation. Review the provider guides and costs before enabling a remote provider.
+- UTF-8 SRT subtitles and automated tests.
 
-## Windows quick start
+## Run on Windows
+
+Install **Python 3.11 or newer** and **Git**. Install FFmpeg and make sure `ffmpeg -version` works in PowerShell if you want to generate local MP4 videos.
+
+Open PowerShell in the repository folder (the folder containing this README), then run:
+
 ```powershell
-cd persian-ad-agent
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-Copy-Item .env.example .env
-python -m uvicorn app.main:app --reload
-```
-Open http://127.0.0.1:8000. Install FFmpeg and a Persian TTF font (Vazirmatn or Tahoma) before generating a local video.
-
-Detailed instructions: [Windows guide](persian-ad-agent/README-WINDOWS.md). Provider configuration: [AI video guide](persian-ad-agent/AI_VIDEO_GUIDE.md).
-
-Run tests from the application directory:
-```powershell
-cd persian-ad-agent
-pytest -q
+cd .\persian-ad-agent
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-**Security:** keep real credentials in your local `.env`; never commit API keys. The local web app is not intended to be exposed publicly without authentication.
+When Uvicorn reports that it is running, open [http://127.0.0.1:8000](http://127.0.0.1:8000). Keep the PowerShell window open while using the app. Press **Ctrl+C** in that window to stop it.
+
+The `.env` file is optional for local generation. Edit it only if you want to configure AI providers; follow the comments in `.env.example` and the provider details in [AI video guide](persian-ad-agent/AI_VIDEO_GUIDE.md). Remote providers may charge for use. Never commit API keys.
+
+More Windows setup details, including FFmpeg and font setup, are in the [Windows guide](persian-ad-agent/README-WINDOWS.md).
+
+## Run tests
+
+From the repository folder:
+
+```powershell
+cd .\persian-ad-agent
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Security:** the local web app is not intended to be exposed publicly without authentication.
