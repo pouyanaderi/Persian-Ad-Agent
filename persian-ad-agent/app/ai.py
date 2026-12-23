@@ -38,7 +38,19 @@ def _normalize_copy(data: dict[str, Any], description: str, headline: str | None
     prompt = str(data.get("video_prompt") or description).strip()[:3000]
     if not title or not caption or not prompt:
         raise ValueError("AI response is missing required advertising fields")
-    return {"headline": title, "caption": caption, "video_prompt": prompt}
+    voiceover = str(data.get("voiceover") or "").strip()[:1600]
+    dialogue = str(data.get("dialogue") or "").strip()[:1600]
+    shot_list = str(data.get("shot_list") or "").strip()[:4000]
+    negative_prompt = str(data.get("negative_prompt") or "").strip()[:1200]
+    return {
+        "headline": title,
+        "caption": caption,
+        "video_prompt": prompt,
+        "voiceover": voiceover,
+        "dialogue": dialogue,
+        "shot_list": shot_list,
+        "negative_prompt": negative_prompt,
+    }
 
 
 def _state_file() -> Path:
@@ -84,17 +96,22 @@ async def _freeapi_candidates(client: httpx.AsyncClient, base: str, key: str, pr
 
 
 async def _chat(client: httpx.AsyncClient, base: str, key: str, model: str,
-                description: str, headline: str | None, cta: str, image_path: str | None) -> dict[str, str]:
+                description: str, headline: str | None, cta: str, image_path: str | None,
+                audio_mode: str = "auto", duration: int = 8, aspect: str = "9:16") -> dict[str, str]:
     system = (
         "You are a senior Persian advertising copywriter and creative director. "
-        "Return only JSON with string keys headline, caption, video_prompt. "
-        "Write headline and caption in natural Persian. Never invent product features, prices, "
-        "certifications, guarantees or claims. video_prompt must be English and instruct image-to-video "
-        "generation to preserve the exact product, logo, packaging, shape and colors."
+        "Return only a JSON object with string keys headline, caption, video_prompt, voiceover, dialogue, shot_list, negative_prompt. "
+        "Write headline, caption, voiceover and dialogue in natural Persian. Never invent product features, prices, "
+        "certifications, guarantees or claims. video_prompt, shot_list and negative_prompt must be in English. "
+        "Create a practical 3-5 shot ad plan with timestamps matching the requested duration, camera movement, "
+        "lighting, transitions and sound cues. video_prompt must preserve the exact product, logo, packaging, shape and colors. "
+        "If audio mode is no_voice, set voiceover and dialogue to empty strings and specify music/sound design only. "
+        "If audio mode is dialogue, write a short natural exchange; if voiceover, write spoken narration; if auto, choose the best fit. "
+        "Keep spoken words short enough to fit the duration. Never ask the video model to render Persian text; put exact on-screen copy separately in the shot list."
     )
     user_text = (
         f"Product brief: {description}\nPreferred headline: {headline or 'Create a concise Persian headline'}\n"
-        f"Call to action: {cta}\nReturn JSON only."
+        f"Call to action: {cta}\nAudio mode: {audio_mode}\nVideo duration: {duration} seconds\nAspect ratio: {aspect}\nReturn JSON only."
     )
     content: Any = user_text
     if image_path:
@@ -119,7 +136,8 @@ async def _chat(client: httpx.AsyncClient, base: str, key: str, model: str,
 
 
 async def make_ai_copy(provider: str, description: str, headline: str | None, cta: str,
-                       image_path: str | None = None) -> dict[str, str]:
+                       image_path: str | None = None, audio_mode: str = "auto",
+                       duration: int = 8, aspect: str = "9:16") -> dict[str, str]:
     timeout = httpx.Timeout(90.0, connect=15.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
         if provider == "freellmapi":
@@ -135,7 +153,7 @@ async def make_ai_copy(provider: str, description: str, headline: str | None, ct
             for model in candidates:
                 try:
                     logger.info("Testing FreeLLMAPI model: %s", model)
-                    result = await _chat(client, base, key, model, description, headline, cta, image_path)
+                    result = await _chat(client, base, key, model, description, headline, cta, image_path, audio_mode, duration, aspect)
                     _save_model(model)
                     logger.info("Selected working FreeLLMAPI model: %s", model)
                     return result
@@ -155,7 +173,7 @@ async def make_ai_copy(provider: str, description: str, headline: str | None, ct
             raise RuntimeError(f"{key_env} is not configured")
         base = os.getenv(base_env, default_base).rstrip("/")
         model = os.getenv(model_env, default_model)
-        return await _chat(client, base, key, model, description, headline, cta, image_path)
+        return await _chat(client, base, key, model, description, headline, cta, image_path, audio_mode, duration, aspect)
 
 
 async def create_replicate_video(image_path: str, prompt: str, duration: int, aspect: str) -> dict[str, Any]:
