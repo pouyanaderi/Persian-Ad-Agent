@@ -31,7 +31,7 @@ MAX_UPLOAD_BYTES = max(1, int(os.getenv("MAX_UPLOAD_MB", "15"))) * 1024 * 1024
 FFMPEG_BIN = os.getenv("FFMPEG_BIN", "ffmpeg")
 FONT_PATH = os.getenv("FONT_PATH") or None
 ALLOWED_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
-TEXT_PROVIDERS = {"local", "freellmapi", "openai", "groq", "openrouter"}
+TEXT_PROVIDERS = {"local", "freellmapi", "openai", "groq", "openrouter", "freeai"}
 VIDEO_PROVIDERS = {"auto", "local", "freellmapi", "replicate"}
 
 app = FastAPI(title="Persian Ad Agent", version="1.0.0")
