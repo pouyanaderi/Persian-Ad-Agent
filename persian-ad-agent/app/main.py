@@ -32,7 +32,7 @@ FFMPEG_BIN = os.getenv("FFMPEG_BIN", "ffmpeg")
 FONT_PATH = os.getenv("FONT_PATH") or None
 ALLOWED_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 TEXT_PROVIDERS = {"local", "freellmapi", "openai", "groq", "openrouter", "freeai"}
-VIDEO_PROVIDERS = {"auto", "local", "freellmapi", "replicate"}
+VIDEO_PROVIDERS = {"auto", "local", "freellmapi", "replicate", "prompt_only"}
 
 app = FastAPI(title="Persian Ad Agent", version="1.0.0")
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
@@ -63,6 +63,56 @@ def _job_path(job_id: str, filename: str) -> Path:
     return path
 
 
+def _creative_brief(copy: dict[str, str], duration: int, aspect: str, audio_mode: str) -> str:
+    title = copy["headline"]
+    caption = copy["caption"]
+    prompt = copy["video_prompt"]
+    voice = copy.get("voiceover", "").strip() or (caption if audio_mode in {"auto", "voiceover"} else "بدون گفتار")
+    dialogue = copy.get("dialogue", "").strip() or "دیالوگ ندارد"
+    shots = copy.get("shot_list", "").strip() or "از نمای معرفی محصول، جزئیات و نمای پایانی دعوت به اقدام استفاده کن."
+    negative = copy.get("negative_prompt", "").strip() or (
+        "Do not alter product identity, logo, label, package, shape or colors. "
+        "No invented claims, garbled text, watermark or distorted objects."
+    )
+    return f"""بسته آماده تولید ویدیوی تبلیغاتی
+=================================
+
+مشخصات خروجی
+- مدت: {duration} ثانیه
+- نسبت تصویر: {aspect}
+- حالت صدا: {audio_mode}
+- تیتر فارسی: {title}
+- کپشن: {caption}
+
+پرامپت اصلی برای مدل ویدیو (انگلیسی)
+-----------------------------------
+{prompt}
+
+پلان‌ها و زمان‌بندی
+------------------
+{shots}
+
+گفتار یا نریشن فارسی
+--------------------
+{voice}
+
+دیالوگ
+------
+{dialogue}
+
+متن پیشنهادی روی تصویر
+----------------------
+{title}
+{caption}
+
+مواردی که مدل نباید انجام دهد (Negative prompt)
+------------------------------------------------
+{negative}
+
+یادآوری: اگر مدل ویدیویی‌ات ورودی‌های جداگانه برای پرامپت، نریشن و Negative prompt دارد، هر بخش را جداگانه وارد کن. اگر فقط یک کادر دارد، همه بخش‌های مرتبط را به پرامپت اصلی اضافه کن.
+"""
+
+
 @app.post("/api/generate")
 async def generate(
     image: UploadFile = File(...),
@@ -73,9 +123,12 @@ async def generate(
     aspect: str = Form("9:16"),
     text_provider: str = Form("local"),
     video_provider: str = Form("auto"),
+    audio_mode: str = Form("auto"),
 ) -> dict[str, str]:
     if aspect not in {"9:16", "16:9"}:
         raise HTTPException(status_code=400, detail="aspect must be 9:16 or 16:9")
+    if audio_mode not in {"auto", "voiceover", "dialogue", "no_voice"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported audio mode: {audio_mode}")
     if text_provider not in TEXT_PROVIDERS:
         raise HTTPException(status_code=400, detail=f"Unsupported text provider: {text_provider}")
     if video_provider not in VIDEO_PROVIDERS:
@@ -103,12 +156,24 @@ async def generate(
         source.replace(image_path)
 
         if text_provider == "local":
-            copy = make_copy(description, headline or None, cta)
+            copy = make_copy(description, headline or None, cta, audio_mode, duration, aspect)
         else:
-            copy = await make_ai_copy(text_provider, description, headline or None, cta, str(image_path))
+            copy = await make_ai_copy(text_provider, description, headline or None, cta, str(image_path), audio_mode, duration, aspect)
 
         subtitle_path = job_dir / "subtitles.srt"
         selected_video_provider = video_provider
+        if selected_video_provider == "prompt_only":
+            brief_text = _creative_brief(copy, duration, aspect, audio_mode)
+            (job_dir / "creative-brief.txt").write_text(brief_text, encoding="utf-8")
+            return {
+                "job_id": job_id,
+                "message": "بسته تولید ویدیو آماده است.",
+                "creative_brief_url": f"/api/jobs/{job_id}/creative-brief",
+                "brief_text": brief_text,
+                "headline": copy["headline"],
+                "caption": copy["caption"],
+                "mode": "prompt-package",
+            }
         if selected_video_provider == "auto":
             if not free_video_provider_ready():
                 raise HTTPException(
@@ -217,6 +282,12 @@ async def job_status(job_id: str) -> dict[str, str | None]:
 def download_video(job_id: str) -> FileResponse:
     return FileResponse(_job_path(job_id, "advertisement.mp4"), media_type="video/mp4",
                         filename="persian-ad.mp4")
+
+
+@app.get("/api/jobs/{job_id}/creative-brief")
+def download_creative_brief(job_id: str) -> FileResponse:
+    return FileResponse(_job_path(job_id, "creative-brief.txt"), media_type="text/plain; charset=utf-8",
+                        filename="video-prompt-package-fa.txt")
 
 
 @app.get("/api/jobs/{job_id}/subtitles")
