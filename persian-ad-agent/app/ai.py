@@ -14,6 +14,7 @@ import httpx
 logger = logging.getLogger("persian_ad_agent.ai")
 
 PROVIDERS = {
+    "freeai": ("FREEAI_API_KEY", "FREEAI_MODEL", "FREEAI_BASE_URL", "https://www.freeai.com/api/v1", "auto/coding:free"),
     "openai": ("OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_BASE_URL", "https://api.openai.com/v1", "gpt-4o-mini"),
     "groq": ("GROQ_API_KEY", "GROQ_MODEL", "GROQ_BASE_URL", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
     "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"),
