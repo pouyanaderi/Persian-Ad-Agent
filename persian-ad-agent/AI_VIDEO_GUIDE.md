@@ -20,12 +20,3 @@ Never commit real API keys. Use a local `.env` file; it is ignored by Git.
 
 ## FreeAI text generation
 Set `FREEAI_API_KEY` in your local `.env` file. The application uses `FREEAI_BASE_URL` (default `https://www.freeai.com/api/v1`) and `FREEAI_MODEL` (default `auto/coding:free`) for OpenAI-compatible chat completions. Select **FreeAI** as the text provider in the web interface. This configures copy and prompt generation; it does not generate video.
-
-## Leonardo MCP in Codex
-To register Leonardo with the Codex CLI, run:
-
-```powershell
-codex mcp add leonardo-ai --url https://mcp.leonardo.ai/v2/mcp
-```
-
-This adds Leonardo as a tool available to Codex. The app's current video provider interface does not call MCP tools, so this command alone does not connect Leonardo video generation to the web app. Leonardo authentication and any account limits are handled by its MCP service.
