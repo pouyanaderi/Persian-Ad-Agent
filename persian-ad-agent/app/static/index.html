@@ -16,15 +16,16 @@ button:disabled{opacity:.5;cursor:wait}#status{margin-top:18px;line-height:1.8;w
 </style></head>
 <body><main><section class="card">
 <h1>Persian Ad Agent</h1>
-<p class="muted">از تصویر محصول و توضیح کوتاه، یک ویدیوی تبلیغاتی بساز. حالت خودکار فقط از Providerهایی استفاده می‌کند که صراحتاً رایگان علامت‌گذاری شده‌اند؛ اگر Provider رایگان آماده نباشد، خطا می‌دهد و سراغ سرویس پولی نمی‌رود.</p>
+<p class="muted">با تصویر محصول و توضیحات، بسته آماده تولید ویدیو یا خود ویدیو را بساز. برای گرفتن پرامپت، پلان، نریشن و دیالوگ، گزینه «فقط بسته پرامپت» را انتخاب کن.</p>
 <form id="form">
 <label for="image">تصویر محصول</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
 <label for="description">توضیحات محصول و سبک تبلیغ</label><textarea id="description" name="description" minlength="3" maxlength="1200" required placeholder="مثلاً: یک عطر مینیمال و لوکس؛ ویدیو مناسب ریلز اینستاگرام"></textarea>
 <div class="grid"><div><label for="headline">تیتر دلخواه (اختیاری)</label><input id="headline" name="headline" maxlength="64" placeholder="زیبایی در هر لحظه"></div>
 <div><label for="cta">دعوت به اقدام</label><input id="cta" name="cta" value="برای سفارش و اطلاعات بیشتر"></div></div>
 <div class="grid"><div><label for="text_provider">مدل تولید متن</label><select id="text_provider" name="text_provider">
-<option value="local">محلی (بدون API)</option><option value="freellmapi">FreeLLMAPI Desktop</option><option value="openai">OpenAI</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="freeai">FreeAI (مدل رایگان)</option></select></div>
-<div><label for="video_provider">موتور تولید ویدیو</label><select id="video_provider" name="video_provider"><option value="auto" selected>خودکار (فقط سرویس‌های تأییدشده رایگان)</option><option value="freellmapi">FreeLLMAPI — CogVideoX Flash (۵ ویدیوی رایگان روزانه)</option><option value="local">محلی با FFmpeg (حرکت روی تصویر ثابت)</option><option value="replicate">Replicate (پولی؛ فقط با اجازه صریح)</option></select></div></div>
+<option value="local">محلی (بدون API)</option><option value="freellmapi">FreeLLMAPI Desktop</option><option value="openai">OpenAI</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="freeai" selected>FreeAI</option></select></div>
+<div><label for="video_provider">موتور تولید ویدیو</label><select id="video_provider" name="video_provider"><option value="prompt_only" selected>فقط بسته پرامپت (بدون ساخت MP4)</option><option value="auto">خودکار (فقط سرویس‌های تأییدشده رایگان)</option><option value="freellmapi">FreeLLMAPI — CogVideoX Flash (۵ ویدیوی رایگان روزانه)</option><option value="local">محلی با FFmpeg (حرکت روی تصویر ثابت)</option><option value="replicate">Replicate (پولی؛ فقط با اجازه صریح)</option></select></div></div>
+<div><label for="audio_mode">گفتار و صدا</label><select id="audio_mode" name="audio_mode"><option value="auto" selected>انتخاب خودکار</option><option value="voiceover">نریشن فارسی</option><option value="dialogue">دیالوگ فارسی</option><option value="no_voice">بدون گفتار؛ موسیقی و افکت</option></select></div>
 <div class="grid"><div><label for="duration">مدت (ثانیه)</label><select id="duration" name="duration"><option>4</option><option selected>8</option><option>10</option><option>15</option><option>20</option></select></div>
 <div><label for="aspect">نسبت تصویر</label><select id="aspect" name="aspect"><option value="9:16">عمودی 9:16</option><option value="16:9">افقی 16:9</option></select></div></div>
 <button id="submit" type="submit">ساخت ویدیو</button></form>
@@ -34,10 +35,20 @@ button:disabled{opacity:.5;cursor:wait}#status{margin-top:18px;line-height:1.8;w
 const form=document.querySelector('#form'),button=document.querySelector('#submit'),status=document.querySelector('#status'),result=document.querySelector('#result');
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 form.addEventListener('submit',async event=>{
- event.preventDefault();button.disabled=true;status.textContent='در حال ساخت سناریو و ویدیو…';result.replaceChildren();
+ event.preventDefault();button.disabled=true;status.textContent='در حال آماده‌سازی سناریو و بسته تبلیغاتی…';result.replaceChildren();
  try{
   const response=await fetch('/api/generate',{method:'POST',body:new FormData(form)}),data=await response.json();
   if(!response.ok)throw new Error(data.detail||'درخواست ناموفق بود');
+  if(data.mode==='prompt-package'){
+   status.textContent='بسته آماده است. پرامپت را کپی کن یا فایل را دریافت کن.';
+   const title=document.createElement('h2');title.textContent='بسته آماده ساخت ویدیو';
+   const pack=document.createElement('textarea');pack.readOnly=true;pack.rows=28;pack.value=data.brief_text;
+   const links=document.createElement('p');links.className='links';
+   const copyPack=document.createElement('button');copyPack.type='button';copyPack.textContent='کپی کل بسته';
+   copyPack.onclick=async()=>{await navigator.clipboard.writeText(pack.value);copyPack.textContent='کپی شد';};
+   const download=document.createElement('a');download.href=data.creative_brief_url;download.download='video-prompt-package-fa.txt';download.textContent='دریافت فایل متنی';
+   links.append(copyPack,download);result.append(title,pack,links);return;
+  }
   let videoUrl=data.video_url;
   if(data.status_url){
    let state=data.status||'starting',info={};
